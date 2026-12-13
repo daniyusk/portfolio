@@ -24,6 +24,7 @@ Daniel combines systems-oriented software development, reactive interfaces, game
 
 - Visitors scan the portfolio on desktop or mobile, inspect featured projects and their media, read the About section for context and credibility, and continue to contact options.
 - The About section must complement the project gallery instead of repeating it or becoming a long résumé.
+- Keep each section focused on one clear job and scannable at a glance. Project evidence and academic proof belong in the Projects and About sections—do not add proof footers, cross-links, or extra explanatory copy to other sections.
 - The current public identity is `Daniyusk`; the visible full-name presentation is `Daniel Senzaki`. Official academic award lists use `Daniel Yutaka Senzaki`.
 
 ## Capabilities and Constraints
@@ -57,6 +58,7 @@ Daniel combines systems-oriented software development, reactive interfaces, game
 3. Use concise, verifiable proof instead of résumé-length explanation.
 4. Serve freelance prospects now without excluding recruiters or development teams.
 5. Preserve a clear route from project evidence to contact.
+6. Prioritize radical UX simplicity: every section should be understandable at a glance without unrequested footers, redundant copy, or extra navigation.
 
 ## Accessibility & Inclusion
 

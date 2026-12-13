@@ -32,7 +32,7 @@ Daniel combines systems-oriented software development, reactive interfaces, game
 - Existing application: React, TypeScript, Vite, Tailwind CSS, React Router, GSAP, and reusable project/media components.
 - `Project: FAR` and `Steal a Garden` may be used as evidence for the capabilities described in the About section.
 - Do not claim scalability, production reliability, performance results, client outcomes, or other measurable impact without concrete supporting evidence.
-- Daniel is currently studying Informatics and Software Development at COTUCA (UNICAMP). Start and expected-completion dates remain an open decision and must not be invented.
+- Daniel is a former student of Informatics and Software Development at COTUCA (UNICAMP) (2025–2026; left during the 2nd year of high school in September 2026 for personal reasons). Do not describe him as currently studying there or as a graduate/alumni.
 - Public interface copy is currently written in English. A localization strategy has not been decided.
 
 ## Brand Commitments

@@ -42,7 +42,7 @@ export function AboutSection() {
 
                         <div className="mt-8 max-w-[68ch] space-y-4 text-base leading-7 text-zinc-300">
                             <p>
-                                I study Informatics and Software Development at{" "}
+                                I studied Informatics and Software Development at{" "}
                                 <span className="font-semibold text-white">COTUCA (UNICAMP)</span>, bringing the
                                 discipline of competitive mathematics to complex software problems.
                             </p>
@@ -93,7 +93,7 @@ export function AboutSection() {
                                     Informatics and Software Development
                                 </p>
                                 <p className="mt-2 font-jetbrains text-sm font-medium text-violet-200">
-                                    Currently studying
+                                    Former student · 2025–2026
                                 </p>
                             </div>
                         </div>

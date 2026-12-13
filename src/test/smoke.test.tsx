@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 import { ButtonLink } from "@/components/Buttons"
@@ -87,5 +87,42 @@ describe("Smoke Tests - Core Components", () => {
             expect(link).toHaveAttribute("target", "_blank")
             expect(link).toHaveAttribute("rel", "noreferrer")
         }
+    })
+
+    it("renders TechSkillsSection with 3 core groups and expandable secondary tools", () => {
+        render(
+            <MemoryRouter>
+                <Home />
+            </MemoryRouter>,
+        )
+
+        const heading = screen.getByRole("heading", { name: /technologies & skills/i })
+        expect(heading).toBeInTheDocument()
+        const skillsSection = heading.closest("section") as HTMLElement
+        const skills = within(skillsSection)
+
+        expect(skills.getByRole("heading", { name: "Game Systems" })).toBeInTheDocument()
+        expect(skills.getByRole("heading", { name: "Web & Full-Stack" })).toBeInTheDocument()
+        expect(skills.getByRole("heading", { name: "Systems & Tooling" })).toBeInTheDocument()
+
+        // Core stack items visible by default (including Luau)
+        expect(skills.getByText("Luau")).toBeInTheDocument()
+        expect(skills.getByText("Roblox Studio")).toBeInTheDocument()
+        expect(skills.getByText("TypeScript")).toBeInTheDocument()
+        expect(skills.getByText("React")).toBeInTheDocument()
+        expect(skills.getByText("PostgreSQL")).toBeInTheDocument()
+        expect(skills.getByText("Godot")).toBeInTheDocument()
+        expect(skills.getByText("Docker")).toBeInTheDocument()
+
+        // Secondary tools stay collapsed until requested
+        const toggleButton = skills.getByRole("button", { name: /also worked with/i })
+        expect(toggleButton).toHaveAttribute("aria-expanded", "false")
+        expect(skills.queryByText("Obsidian")).not.toBeInTheDocument()
+
+        fireEvent.click(toggleButton)
+        expect(toggleButton).toHaveAttribute("aria-expanded", "true")
+        expect(skills.getByText("Obsidian")).toBeInTheDocument()
+        expect(skills.getByText("HaxeFlixel")).toBeInTheDocument()
+        expect(skills.getByText("IntelliJ IDEA")).toBeInTheDocument()
     })
 })

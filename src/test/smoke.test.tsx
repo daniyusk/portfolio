@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 import { ButtonLink } from "@/components/Buttons"
@@ -89,24 +89,40 @@ describe("Smoke Tests - Core Components", () => {
         }
     })
 
-    it("renders TechSkillsSection with 4 categories and all key technologies", () => {
+    it("renders TechSkillsSection with 3 core groups and expandable secondary tools", () => {
         render(
             <MemoryRouter>
                 <Home />
             </MemoryRouter>,
         )
 
-        expect(screen.getByRole("heading", { name: /technologies & skills/i })).toBeInTheDocument()
-        expect(screen.getByRole("heading", { name: "Languages" })).toBeInTheDocument()
-        expect(screen.getByRole("heading", { name: "Frameworks & Libraries" })).toBeInTheDocument()
-        expect(screen.getByRole("heading", { name: "Databases" })).toBeInTheDocument()
-        expect(screen.getByRole("heading", { name: "Tools & Environments" })).toBeInTheDocument()
+        const heading = screen.getByRole("heading", { name: /technologies & skills/i })
+        expect(heading).toBeInTheDocument()
+        const skillsSection = heading.closest("section") as HTMLElement
+        const skills = within(skillsSection)
 
-        // Verify key tech badges exist
-        expect(screen.getAllByText("TypeScript").length).toBeGreaterThan(0)
-        expect(screen.getAllByText("React").length).toBeGreaterThan(0)
-        expect(screen.getAllByText("PostgreSQL").length).toBeGreaterThan(0)
-        expect(screen.getAllByText("Godot").length).toBeGreaterThan(0)
-        expect(screen.getAllByText("Docker").length).toBeGreaterThan(0)
+        expect(skills.getByRole("heading", { name: "Game Systems" })).toBeInTheDocument()
+        expect(skills.getByRole("heading", { name: "Web & Full-Stack" })).toBeInTheDocument()
+        expect(skills.getByRole("heading", { name: "Systems & Tooling" })).toBeInTheDocument()
+
+        // Core stack items visible by default (including Luau)
+        expect(skills.getByText("Luau")).toBeInTheDocument()
+        expect(skills.getByText("Roblox Studio")).toBeInTheDocument()
+        expect(skills.getByText("TypeScript")).toBeInTheDocument()
+        expect(skills.getByText("React")).toBeInTheDocument()
+        expect(skills.getByText("PostgreSQL")).toBeInTheDocument()
+        expect(skills.getByText("Godot")).toBeInTheDocument()
+        expect(skills.getByText("Docker")).toBeInTheDocument()
+
+        // Secondary tools stay collapsed until requested
+        const toggleButton = skills.getByRole("button", { name: /also worked with/i })
+        expect(toggleButton).toHaveAttribute("aria-expanded", "false")
+        expect(skills.queryByText("Obsidian")).not.toBeInTheDocument()
+
+        fireEvent.click(toggleButton)
+        expect(toggleButton).toHaveAttribute("aria-expanded", "true")
+        expect(skills.getByText("Obsidian")).toBeInTheDocument()
+        expect(skills.getByText("HaxeFlixel")).toBeInTheDocument()
+        expect(skills.getByText("IntelliJ IDEA")).toBeInTheDocument()
     })
 })

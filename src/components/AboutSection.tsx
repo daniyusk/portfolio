@@ -1,4 +1,4 @@
-import { ArrowUpRight, Binary, Layers, Terminal } from "lucide-react"
+import { ArrowUpRight } from "lucide-react"
 import { CotucaLogo, ObmepLogo, OmaspLogo } from "@/components/icons/InstitutionLogos"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
 
@@ -52,24 +52,6 @@ export function AboutSection() {
                                 refactor for <span className="font-semibold text-white">Steal a Garden</span>.
                             </p>
                         </div>
-
-                        <ul
-                            aria-label="Core competencies and engineering stack"
-                            className="mt-8 flex flex-wrap gap-2.5 text-sm text-zinc-200"
-                        >
-                            <li className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-2">
-                                <Terminal aria-hidden="true" className="h-4 w-4 shrink-0 text-violet-300" />
-                                <span>TypeScript · React · Node.js</span>
-                            </li>
-                            <li className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-2">
-                                <Layers aria-hidden="true" className="h-4 w-4 shrink-0 text-violet-300" />
-                                <span>Game systems · APIs</span>
-                            </li>
-                            <li className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-2">
-                                <Binary aria-hidden="true" className="h-4 w-4 shrink-0 text-violet-300" />
-                                <span>Reactive UI · Algorithms</span>
-                            </li>
-                        </ul>
 
                         <div className="mt-10 max-w-3xl border-t border-white/10 pt-7">
                             <h3 className="text-base font-bold tracking-tight text-white">Selected work</h3>

@@ -1,20 +1,31 @@
 import type { ComponentType, SVGProps } from "react"
 
-export type SkillCategoryId = "languages" | "frameworks" | "databases" | "tools"
+export type SkillPillarId = "game-systems" | "web-fullstack" | "systems-foundations"
 
-export type IconComponent = ComponentType<SVGProps<SVGSVGElement> & { size?: number | string; color?: string }>
+export type SecondarySkillGroupId = "languages" | "frameworks-data" | "engines-workspace"
+
+export type IconComponent = ComponentType<
+    SVGProps<SVGSVGElement> & {
+        size?: number | string
+        color?: string
+        title?: string
+    }
+>
 
 export interface SkillItem {
     id: string
     name: string
-    slug: string
     Icon: IconComponent
-    color?: string
 }
 
-export interface SkillCategory {
-    id: SkillCategoryId
+export interface SkillPillar {
+    id: SkillPillarId
     title: string
-    description?: string
+    skills: SkillItem[]
+}
+
+export interface SecondarySkillGroup {
+    id: SecondarySkillGroupId
+    title: string
     skills: SkillItem[]
 }

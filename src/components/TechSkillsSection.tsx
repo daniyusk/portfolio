@@ -1,58 +1,37 @@
-import { Code2, Cpu, Database, Layers } from "lucide-react"
-import { skillCategories } from "@/data/skills"
+import { ChevronDown } from "lucide-react"
+import { useState } from "react"
+import { secondarySkillCount, secondarySkillGroups, skillPillars } from "@/data/skills"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
-import type { SkillCategory, SkillCategoryId } from "@/types/skills"
+import type { SkillPillar } from "@/types/skills"
 
-const categoryIcons: Record<SkillCategoryId, typeof Code2> = {
-    languages: Code2,
-    frameworks: Layers,
-    databases: Database,
-    tools: Cpu,
+interface SkillPillarColumnProps {
+    pillar: SkillPillar
 }
 
-interface SkillCategoryCardProps {
-    category: SkillCategory
-}
-
-function SkillCategoryCard({ category }: SkillCategoryCardProps) {
-    const Icon = categoryIcons[category.id]
-
+function SkillPillarColumn({ pillar }: SkillPillarColumnProps) {
     return (
         <article
             data-skills-reveal
-            className="flex h-full flex-col rounded-[20px] border border-white/10 bg-zinc-950/60 p-6 sm:p-8 backdrop-blur-xl shadow-[0_18px_45px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-300 hover:border-white/15"
+            className="min-w-0 py-8 first:pt-0 last:pb-0 lg:px-8 lg:py-2 lg:first:pt-2 lg:first:pl-0 lg:last:pb-2 lg:last:pr-0"
         >
-            <header className="flex items-center gap-3.5">
-                <div
-                    aria-hidden="true"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-violet-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                >
-                    <Icon className="h-5 w-5" />
-                </div>
-                <h3 className="text-lg font-bold tracking-tight text-white sm:text-xl">{category.title}</h3>
-            </header>
+            <h3 className="font-jetbrains text-xs font-medium tracking-[0.1em] text-violet-300 uppercase">
+                {pillar.title}
+            </h3>
 
-            <div className="my-5 h-px w-full bg-white/10" aria-hidden="true" />
-
-            <ul aria-label={category.title} className="flex flex-wrap gap-2.5 sm:gap-3">
-                {category.skills.map((skill) => (
-                    <li key={skill.id}>
-                        <div className="group relative flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-400/40 hover:bg-white/[0.07] hover:shadow-[0_8px_20px_rgba(124,58,237,0.14)]">
-                            <div
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-200 group-hover:opacity-100 bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.18)_0%,transparent_70%)]"
-                            />
-                            <div className="relative z-10 flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center">
-                                <skill.Icon
-                                    size={20}
-                                    color={skill.color ?? "default"}
-                                    className="transition-transform duration-200 group-hover:scale-110"
-                                />
-                            </div>
-                            <span className="relative z-10 font-jetbrains text-xs font-medium text-zinc-200 transition-colors group-hover:text-white sm:text-sm">
-                                {skill.name}
-                            </span>
-                        </div>
+            <ul aria-label={pillar.title} className="mt-4 flex flex-col gap-3">
+                {pillar.skills.map((skill) => (
+                    <li key={skill.id} className="flex min-w-0 items-center gap-3">
+                        <skill.Icon
+                            size={16}
+                            color="currentColor"
+                            title=""
+                            aria-hidden="true"
+                            focusable="false"
+                            className="shrink-0 text-zinc-400"
+                        />
+                        <span className="truncate text-[0.95rem] font-medium leading-snug text-zinc-100">
+                            {skill.name}
+                        </span>
                     </li>
                 ))}
             </ul>
@@ -61,19 +40,16 @@ function SkillCategoryCard({ category }: SkillCategoryCardProps) {
 }
 
 export function TechSkillsSection() {
+    const [isExpanded, setIsExpanded] = useState(false)
+
     const containerRef = useScrollReveal<HTMLDivElement>({
         selector: "[data-skills-reveal]",
-        y: 28,
-        scale: 0.98,
-        duration: 0.8,
-        stagger: 0.1,
+        y: 24,
+        scale: 0.99,
+        duration: 0.75,
+        stagger: 0.08,
         threshold: 0.1,
     })
-
-    const languagesCat = skillCategories.find((c) => c.id === "languages")!
-    const frameworksCat = skillCategories.find((c) => c.id === "frameworks")!
-    const databasesCat = skillCategories.find((c) => c.id === "databases")!
-    const toolsCat = skillCategories.find((c) => c.id === "tools")!
 
     return (
         <section
@@ -81,41 +57,79 @@ export function TechSkillsSection() {
             aria-labelledby="skills-heading"
             className="relative z-20 w-full bg-background px-5 py-24 sm:px-8 sm:py-32 lg:px-12"
         >
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_46%_at_50%_48%,rgba(124,58,237,0.065)_0%,transparent_72%)]"
-            />
-
-            <div ref={containerRef} className="relative z-10 mx-auto max-w-7xl">
-                <header data-skills-reveal className="mb-12 border-b border-white/10 pb-8">
+            <div ref={containerRef} className="mx-auto max-w-7xl">
+                <header data-skills-reveal className="mb-10 border-b border-white/10 pb-8 sm:mb-12">
                     <div className="max-w-2xl">
                         <h2
                             id="skills-heading"
-                            className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl"
+                            className="text-3xl font-extrabold tracking-[-0.025em] text-white sm:text-4xl lg:text-5xl"
                         >
-                            Technologies & Skills
+                            Technologies &amp; Skills
                         </h2>
-                        <p className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
-                            Languages, frameworks, databases, and environments across systems engineering, game
-                            development, and full-stack software.
+                        <p className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base">
+                            The main languages, frameworks, and tools I work with.
                         </p>
                     </div>
                 </header>
 
-                <div className="space-y-6 lg:space-y-8">
-                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-                        <SkillCategoryCard category={languagesCat} />
-                        <SkillCategoryCard category={frameworksCat} />
-                    </div>
+                <div className="grid grid-cols-1 divide-y divide-white/10 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+                    {skillPillars.map((pillar) => (
+                        <SkillPillarColumn key={pillar.id} pillar={pillar} />
+                    ))}
+                </div>
 
-                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
-                        <div className="lg:col-span-4">
-                            <SkillCategoryCard category={databasesCat} />
+                <div data-skills-reveal className="mt-10 sm:mt-12">
+                    <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls="secondary-skills-panel"
+                        onClick={() => setIsExpanded((prev) => !prev)}
+                        className="group inline-flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 text-left text-sm font-semibold text-zinc-200 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300"
+                    >
+                        <span>Also worked with</span>
+                        <span className="font-jetbrains text-xs font-medium text-violet-300">
+                            {secondarySkillCount} tools
+                        </span>
+                        <ChevronDown
+                            aria-hidden="true"
+                            className={`h-4 w-4 text-zinc-400 transition-transform duration-200 group-hover:text-violet-300 ${
+                                isExpanded ? "rotate-180" : ""
+                            }`}
+                        />
+                    </button>
+
+                    {isExpanded && (
+                        <div
+                            id="secondary-skills-panel"
+                            className="mt-5 grid grid-cols-1 gap-8 md:grid-cols-3 lg:gap-10"
+                        >
+                            {secondarySkillGroups.map((group) => (
+                                <div key={group.id} className="min-w-0">
+                                    <h3 className="font-jetbrains text-xs font-medium tracking-[0.08em] text-zinc-400 uppercase">
+                                        {group.title}
+                                    </h3>
+                                    <ul aria-label={group.title} className="mt-4 flex flex-wrap gap-x-5 gap-y-2.5">
+                                        {group.skills.map((skill) => (
+                                            <li
+                                                key={skill.id}
+                                                className="inline-flex items-center gap-2 text-sm text-zinc-300"
+                                            >
+                                                <skill.Icon
+                                                    size={15}
+                                                    color="currentColor"
+                                                    title=""
+                                                    aria-hidden="true"
+                                                    focusable="false"
+                                                    className="shrink-0 text-zinc-400"
+                                                />
+                                                <span>{skill.name}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            ))}
                         </div>
-                        <div className="lg:col-span-8">
-                            <SkillCategoryCard category={toolsCat} />
-                        </div>
-                    </div>
+                    )}
                 </div>
             </div>
         </section>

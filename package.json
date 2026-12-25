@@ -22,7 +22,6 @@
         "@icons-pack/react-simple-icons": "^13.15.1",
         "@tailwindcss/vite": "^4.3.0",
         "@vidstack/react": "^1.15.6",
-        "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "gsap": "^3.15.0",
         "lucide-react": "^1.17.0",

@@ -11,8 +11,10 @@ import {
     useState,
 } from "react"
 import { ProjectMediaPreview } from "@/components/ProjectMediaPreview"
+import { useMediaPreferences } from "@/hooks/useMediaPreferences"
 import { cn } from "@/styles/utils"
 import type { Project } from "@/types/project"
+import { isHardwareAccelerated } from "@/utils/graphicsCapability"
 
 export interface AccordionGalleryProps {
     projects: Project[]
@@ -62,6 +64,7 @@ export function AccordionGallery({
     const rootRef = useRef<HTMLDivElement>(null)
     const panelRefs = useRef<(HTMLElement | null)[]>([])
     const mediaRefs = useRef<(HTMLElement | null)[]>([])
+    const dimRefs = useRef<(HTMLElement | null)[]>([])
     const contentRefs = useRef<(HTMLElement | null)[]>([])
     const tlRef = useRef<gsap.core.Timeline | null>(null)
     const firstRunRef = useRef(true)
@@ -77,10 +80,8 @@ export function AccordionGallery({
     )
     const [active, setActive] = useState(() => Math.min(Math.max(defaultIndex, 0), Math.max(0, count - 1)))
 
-    const prefersReduced =
-        typeof window !== "undefined" && window.matchMedia
-            ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-            : false
+    const { prefersReducedMotion: prefersReduced } = useMediaPreferences()
+    const [hardwareAccelerated] = useState(() => isHardwareAccelerated())
 
     useEffect(() => {
         if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
@@ -93,7 +94,7 @@ export function AccordionGallery({
 
     const isVerticalLayout = orientation === "vertical" || isMobile
 
-    const overlayBg = `linear-gradient(180deg, transparent 20%, color-mix(in srgb, ${overlayColor} 82%, transparent) 85%, ${overlayColor} 100%), color-mix(in srgb, ${overlayColor} calc(var(--ag-dim, 0.4) * 100%), transparent)`
+    const overlayBg = `linear-gradient(180deg, transparent 20%, color-mix(in srgb, ${overlayColor} 82%, transparent) 85%, ${overlayColor} 100%)`
 
     const applyLayout = useCallback(
         (animate: boolean) => {
@@ -112,15 +113,19 @@ export function AccordionGallery({
                 if (!panel) return
                 const isActive = i === active
                 const media = mediaRefs.current[i]
+                const dim = dimRefs.current[i]
                 const content = contentRefs.current[i]
 
-                const rot = isActive ? 0 : i < active ? tilt : -tilt
+                const rot = isActive || !hardwareAccelerated ? 0 : i < active ? tilt : -tilt
                 const rotProp = isVerticalLayout ? { rotateY: 0, rotateX: 0 } : { rotateY: rot }
 
                 tl.to(panel, { flexGrow: isActive ? grow : 1, ...rotProp, duration: dur, ease }, 0)
 
+                if (dim) {
+                    tl.to(dim, { opacity: isActive ? 0 : 0.45, duration: dur, ease }, 0)
+                }
+
                 if (media) {
-                    const gray = grayscale ? (isActive ? 0 : 1) : 0
                     if (isVerticalLayout) {
                         tl.to(
                             media,
@@ -129,8 +134,6 @@ export function AccordionGallery({
                                 yPercent: 0,
                                 x: 0,
                                 y: 0,
-                                "--ag-gray": gray,
-                                "--ag-dim": isActive ? 0 : 0.45,
                                 duration: dur,
                                 ease,
                             },
@@ -146,8 +149,6 @@ export function AccordionGallery({
                                 yPercent: -50,
                                 x: isActive ? 0 : shift,
                                 y: 0,
-                                "--ag-gray": gray,
-                                "--ag-dim": isActive ? 0 : 0.45,
                                 duration: dur,
                                 ease,
                             },
@@ -196,11 +197,11 @@ export function AccordionGallery({
             ease,
             tilt,
             parallax,
-            grayscale,
             showLabels,
             stagger,
             prefersReduced,
             isVerticalLayout,
+            hardwareAccelerated,
         ],
     )
 
@@ -348,7 +349,9 @@ export function AccordionGallery({
                                     mediaRefs.current[i] = el
                                 }}
                                 className={cn(
-                                    "absolute [filter:grayscale(var(--ag-gray,1))]",
+                                    "absolute",
+                                    grayscale && (hardwareAccelerated ? "transition-[filter] duration-300" : ""),
+                                    grayscale && (isActive ? "grayscale-0" : "grayscale"),
                                     isVerticalLayout
                                         ? "inset-0 h-full w-full max-[640px]:!inset-0 max-[640px]:!h-full max-[640px]:!w-full"
                                         : "top-1/2 left-1/2 min-w-full",
@@ -356,7 +359,6 @@ export function AccordionGallery({
                                 style={{
                                     width: isVerticalLayout ? "100%" : "max(100%, var(--ag-media-size, 420px))",
                                     height: "100%",
-                                    willChange: "transform, filter",
                                 }}
                             >
                                 {primaryMedia ? (
@@ -371,9 +373,23 @@ export function AccordionGallery({
                                 )}
                             </div>
 
-                            {/* Dark Gradient Overlay */}
+                            {/* Compositor-only Dim Overlay */}
                             <div
-                                className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+                                ref={(el) => {
+                                    dimRefs.current[i] = el
+                                }}
+                                data-ag-dim="true"
+                                className="pointer-events-none absolute inset-0"
+                                style={{
+                                    backgroundColor: overlayColor,
+                                    opacity: isActive ? 0 : 0.45,
+                                }}
+                                aria-hidden="true"
+                            />
+
+                            {/* Static Dark Gradient Overlay */}
+                            <div
+                                className="pointer-events-none absolute inset-0"
                                 style={{ background: overlayBg }}
                                 aria-hidden="true"
                             />
@@ -401,7 +417,7 @@ export function AccordionGallery({
                                         {project.tags.slice(0, 4).map((tag) => (
                                             <span
                                                 key={tag}
-                                                className="inline-flex items-center rounded-full bg-violet-950/85 px-3 py-1 font-medium text-[0.7rem] text-violet-200 backdrop-blur-md"
+                                                className="inline-flex items-center rounded-full bg-violet-950/92 px-3 py-1 font-medium text-[0.7rem] text-violet-200"
                                             >
                                                 {tag}
                                             </span>
@@ -413,7 +429,7 @@ export function AccordionGallery({
                                 <div className="shrink-0">
                                     <span
                                         aria-hidden="true"
-                                        className="flex h-11 w-11 items-center justify-center rounded-full bg-violet-600/90 text-white backdrop-blur-md transition-all duration-300 group-hover:scale-110 group-hover:bg-violet-500"
+                                        className="flex h-11 w-11 items-center justify-center rounded-full bg-violet-600/95 text-white transition-[transform,background-color] duration-300 group-hover:scale-110 group-hover:bg-violet-500"
                                     >
                                         <ArrowUpRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                                     </span>

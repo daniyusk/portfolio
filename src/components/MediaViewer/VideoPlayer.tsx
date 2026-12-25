@@ -12,10 +12,10 @@ import {
     VolumeSlider,
 } from "@vidstack/react"
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react"
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useMemo, useRef } from "react"
 import { cn } from "@/styles/utils"
 import { isHardwareAccelerated } from "@/utils/graphicsCapability"
-import { getPlaybackRange, type ProjectVideoMedia } from "@/utils/projectMedia"
+import { getPlaybackRange, getVideoSources, type ProjectVideoMedia } from "@/utils/projectMedia"
 
 interface VideoPlayerProps {
     media: ProjectVideoMedia
@@ -136,6 +136,7 @@ const AMBIENCE_SAMPLE_INTERVAL_MS = 500
 
 export function VideoPlayer({ media, title, onCanPlay, onPlaying, onWaiting, onError }: VideoPlayerProps) {
     const playbackRange = getPlaybackRange(media)
+    const videoSources = useMemo(() => getVideoSources(media), [media])
     const fitMode = media.fitMode ?? "cover"
     const label = media.alt || `${title || "Project"} preview video`
     const containerRef = useRef<HTMLDivElement>(null)
@@ -169,10 +170,6 @@ export function VideoPlayer({ media, title, onCanPlay, onPlaying, onWaiting, onE
         [fitMode],
     )
 
-    useEffect(() => {
-        lastSampleTimeRef.current = 0
-    }, [media.url])
-
     return (
         <div ref={containerRef} className="relative isolate h-full w-full overflow-hidden bg-black">
             {fitMode === "contain" && (
@@ -188,7 +185,7 @@ export function VideoPlayer({ media, title, onCanPlay, onPlaying, onWaiting, onE
             )}
 
             <MediaPlayer
-                src={media.url}
+                src={videoSources}
                 title={title || media.alt}
                 ariaLabel={label}
                 playsInline

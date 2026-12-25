@@ -27,7 +27,7 @@ interface VideoPlayerProps {
 }
 
 const controlButtonClass =
-    "pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/45 text-zinc-100 outline-none backdrop-blur-md transition duration-200 hover:border-white/15 hover:bg-white/15 hover:text-white active:scale-90 focus-visible:border-white/25"
+    "pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/68 text-zinc-100 outline-none transition duration-200 hover:border-white/15 hover:bg-white/15 hover:text-white active:scale-90 focus-visible:border-white/25"
 
 function PlayerGestures() {
     return (
@@ -57,7 +57,7 @@ function TimeControl() {
 
             <TimeSlider.Preview
                 offset={12}
-                className="cosmic-slider-preview z-50 flex overflow-hidden rounded-lg border border-white/10 bg-black/85 opacity-0 backdrop-blur-xl transition-opacity data-[visible]:opacity-100"
+                className="cosmic-slider-preview z-50 flex overflow-hidden rounded-lg border border-white/10 bg-black/92 opacity-0 transition-opacity data-[visible]:opacity-100"
             >
                 <TimeSlider.Value
                     type="pointer"
@@ -90,7 +90,7 @@ function PlayerControls() {
                 className="pointer-events-none flex flex-1 items-center justify-center"
                 style={{ pointerEvents: "none" }}
             >
-                <PlayButton className="cosmic-play-button pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/10 bg-black/50 text-white outline-none backdrop-blur-xl transition duration-200 hover:scale-105 hover:border-white/15 hover:bg-violet-950/70 active:scale-90 focus-visible:border-white/25">
+                <PlayButton className="cosmic-play-button pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/10 bg-black/68 text-white outline-none transition duration-200 hover:scale-105 hover:border-white/15 hover:bg-violet-950/80 active:scale-90 focus-visible:border-white/25">
                     <Play className="cosmic-play-icon ml-1 h-7 w-7 fill-current motion-safe:animate-[media-control-feedback_320ms_ease-out]" />
                     <Pause className="cosmic-pause-icon h-7 w-7 fill-current motion-safe:animate-[media-control-feedback_320ms_ease-out]" />
                 </PlayButton>

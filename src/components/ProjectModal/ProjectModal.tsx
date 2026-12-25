@@ -85,20 +85,20 @@ export function ProjectModal({ project, isOpen, onClose }: ProjectModalProps) {
                 tabIndex={-1}
                 aria-label="Close backdrop"
                 onClick={onClose}
-                className="fixed inset-0 cursor-default border-none bg-black/75 backdrop-blur-xl motion-safe:transition-opacity motion-safe:duration-300"
+                className="fixed inset-0 cursor-default border-none bg-black/82 motion-safe:transition-opacity motion-safe:duration-300"
             />
 
             {/* Modal Window */}
             <div
                 ref={modalRef}
-                className="relative z-10 h-[min(46rem,calc(100dvh-1.5rem))] w-full max-w-6xl overflow-hidden rounded-[22px] bg-[#0a0a0f]/94 backdrop-blur-2xl sm:h-[min(46rem,calc(100dvh-2.5rem))] md:h-[min(42rem,calc(100dvh-3rem))]"
+                className="relative z-10 h-[min(46rem,calc(100dvh-1.5rem))] w-full max-w-6xl overflow-hidden rounded-[22px] bg-[#0a0a0f]/96 sm:h-[min(46rem,calc(100dvh-2.5rem))] md:h-[min(42rem,calc(100dvh-3rem))]"
             >
                 <button
                     ref={closeBtnRef}
                     type="button"
                     onClick={onClose}
                     aria-label="Close project modal"
-                    className="group absolute top-4 right-4 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-zinc-300 outline-none backdrop-blur-md motion-safe:transition-all motion-safe:duration-200 hover:bg-violet-950/80 hover:text-white active:scale-95"
+                    className="group absolute top-4 right-4 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-black/78 text-zinc-300 outline-none motion-safe:transition-all motion-safe:duration-200 hover:bg-violet-950/85 hover:text-white active:scale-95"
                 >
                     <X className="h-5 w-5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:rotate-90" />
                 </button>

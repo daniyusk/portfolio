@@ -16,7 +16,7 @@ import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react"
 import { useCallback, useMemo, useRef } from "react"
 import { cn } from "@/styles/utils"
 import { isHardwareAccelerated } from "@/utils/graphicsCapability"
-import { getPlaybackRange, getVideoSources, type ProjectVideoMedia } from "@/utils/projectMedia"
+import { getPlaybackRange, getPreferredVideoUrl, type ProjectVideoMedia } from "@/utils/projectMedia"
 
 interface VideoPlayerProps {
     media: ProjectVideoMedia
@@ -137,7 +137,7 @@ const AMBIENCE_SAMPLE_INTERVAL_MS = 500
 
 export function VideoPlayer({ media, title, onCanPlay, onPlaying, onWaiting, onError }: VideoPlayerProps) {
     const playbackRange = getPlaybackRange(media)
-    const videoSources = useMemo(() => getVideoSources(media), [media])
+    const videoSrc = useMemo(() => getPreferredVideoUrl(media), [media])
     const fitMode = media.fitMode ?? "cover"
     const label = media.alt || `${title || "Project"} preview video`
     const containerRef = useRef<HTMLDivElement>(null)
@@ -186,7 +186,7 @@ export function VideoPlayer({ media, title, onCanPlay, onPlaying, onWaiting, onE
             )}
 
             <MediaPlayer
-                src={videoSources}
+                src={videoSrc}
                 title={title || media.alt}
                 ariaLabel={label}
                 playsInline

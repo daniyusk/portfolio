@@ -27,6 +27,21 @@ export function getVideoSources(media: ProjectVideoMedia): VideoSourceEntry[] {
     return sources
 }
 
+/**
+ * Selects the smallest browser-supported video URL (prefers WebM when playable, falls back to MP4).
+ */
+export function getPreferredVideoUrl(media: ProjectVideoMedia): string {
+    if (!media.webmUrl) return media.url
+    if (typeof document === "undefined") return media.url
+
+    const probe = document.createElement("video")
+    if (typeof probe.canPlayType === "function" && probe.canPlayType("video/webm") !== "") {
+        return media.webmUrl
+    }
+
+    return media.url
+}
+
 export function getPlaybackRange(media: ProjectVideoMedia): NormalizedPlaybackRange | undefined {
     const range = media.playbackRange
 

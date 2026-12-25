@@ -1,3 +1,4 @@
+import "@vidstack/react/player/styles/base.css"
 import {
     Controls,
     FullscreenButton,

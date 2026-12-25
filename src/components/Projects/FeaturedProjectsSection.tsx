@@ -24,7 +24,7 @@ export function FeaturedProjectsSection() {
         <section
             id="projects"
             aria-labelledby="featured-projects-title"
-            className="relative z-20 min-h-screen w-full bg-background px-5 py-24 sm:px-8 sm:py-32 lg:px-12"
+            className="relative z-20 min-h-screen w-full bg-background px-5 py-24 sm:px-8 sm:py-32 lg:px-12 [contain:layout_style]"
         >
             {/* Full-width top gradient fade transitioning from Dither Hero into dark background */}
             <div
@@ -37,7 +37,7 @@ export function FeaturedProjectsSection() {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 -z-10 flex items-center justify-center"
             >
-                <div className="h-[36rem] w-[54rem] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.08)_0%,transparent_70%)] blur-3xl" />
+                <div className="h-[36rem] w-[54rem] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.1)_0%,transparent_70%)]" />
             </div>
 
             <div className="mx-auto max-w-7xl">

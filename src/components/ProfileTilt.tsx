@@ -1,5 +1,8 @@
 import gsap from "gsap"
 import { useEffect, useRef, useState } from "react"
+import { useDocumentVisibility } from "@/hooks/useDocumentVisibility"
+import { useInViewport } from "@/hooks/useInViewport"
+import { useMediaPreferences } from "@/hooks/useMediaPreferences"
 
 export function ProfileTilt() {
     const figureRef = useRef<HTMLElement>(null)
@@ -7,22 +10,38 @@ export function ProfileTilt() {
     const glareRef = useRef<HTMLSpanElement>(null)
     const [imageError, setImageError] = useState(false)
 
+    const isInViewport = useInViewport(figureRef, { rootMargin: "120px" })
+    const isPageVisible = useDocumentVisibility()
+    const { prefersReducedMotion, canHoverFinePointer } = useMediaPreferences()
+
+    const shouldSpinRing = isInViewport && isPageVisible && !prefersReducedMotion
+    const enableTilt = shouldSpinRing && canHoverFinePointer
+
     useEffect(() => {
         const figure = figureRef.current
         const card = cardRef.current
         const glare = glareRef.current
-        if (!figure || !card || !glare) return
-
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        if (reduceMotion) return
+        if (!figure || !card || !glare || !enableTilt) return
 
         const rotateX = gsap.quickTo(card, "rotationX", { duration: 0.65, ease: "power3.out" })
         const rotateY = gsap.quickTo(card, "rotationY", { duration: 0.65, ease: "power3.out" })
         const glareX = gsap.quickTo(glare, "xPercent", { duration: 0.45, ease: "power2.out" })
         const glareY = gsap.quickTo(glare, "yPercent", { duration: 0.45, ease: "power2.out" })
 
+        let cachedRect: DOMRect | null = null
+        const invalidateRect = () => {
+            cachedRect = null
+        }
+        const getRect = () => {
+            if (!cachedRect) {
+                cachedRect = figure.getBoundingClientRect()
+            }
+            return cachedRect
+        }
+
         const handlePointerMove = (event: PointerEvent) => {
-            const rect = figure.getBoundingClientRect()
+            const rect = getRect()
+            if (rect.width <= 0 || rect.height <= 0) return
             const x = (event.clientX - rect.left) / rect.width - 0.5
             const y = (event.clientY - rect.top) / rect.height - 0.5
             rotateX(y * -18)
@@ -32,27 +51,43 @@ export function ProfileTilt() {
         }
 
         const handlePointerEnter = () => {
+            cachedRect = figure.getBoundingClientRect()
+            card.style.willChange = "transform"
             gsap.to(card, { scale: 1.045, duration: 0.45, ease: "power3.out" })
             gsap.to(glare, { opacity: 0.72, duration: 0.3 })
         }
 
         const handlePointerLeave = () => {
+            cachedRect = null
             rotateX(0)
             rotateY(0)
-            gsap.to(card, { scale: 1, duration: 0.65, ease: "elastic.out(1, 0.55)" })
+            gsap.to(card, {
+                scale: 1,
+                duration: 0.65,
+                ease: "elastic.out(1, 0.55)",
+                onComplete: () => {
+                    card.style.willChange = ""
+                },
+            })
             gsap.to(glare, { opacity: 0, duration: 0.45 })
         }
 
-        figure.addEventListener("pointermove", handlePointerMove)
+        figure.addEventListener("pointermove", handlePointerMove, { passive: true })
         figure.addEventListener("pointerenter", handlePointerEnter)
         figure.addEventListener("pointerleave", handlePointerLeave)
+        window.addEventListener("resize", invalidateRect, { passive: true })
+        window.addEventListener("scroll", invalidateRect, { passive: true, capture: true })
 
         return () => {
             figure.removeEventListener("pointermove", handlePointerMove)
             figure.removeEventListener("pointerenter", handlePointerEnter)
             figure.removeEventListener("pointerleave", handlePointerLeave)
+            window.removeEventListener("resize", invalidateRect)
+            window.removeEventListener("scroll", invalidateRect, { capture: true })
+            gsap.killTweensOf([card, glare])
+            card.style.willChange = ""
         }
-    }, [])
+    }, [enableTilt])
 
     return (
         <figure
@@ -60,16 +95,22 @@ export function ProfileTilt() {
             aria-label="Daniel (@daniyusk) profile card"
             className="profile-figure relative mx-auto grid aspect-square w-full max-w-72 place-items-center [perspective:900px] sm:max-w-80 lg:max-w-96"
         >
-            <span aria-hidden="true" className="absolute inset-[4%] rounded-full bg-violet-600/25 blur-3xl" />
+            {/* Static radial halo & offloaded card ambient shadow (no blur filter or rotating box-shadow) */}
             <span
                 aria-hidden="true"
-                className="absolute inset-0 rounded-full border border-violet-300/15 [background:conic-gradient(from_120deg,transparent_0_18%,rgba(196,181,253,.75)_28%,transparent_38_66%,rgba(124,58,237,.65)_78%,transparent_88%)] p-px animate-[spin_18s_linear_infinite]"
+                className="pointer-events-none absolute -inset-[10%] rounded-full bg-[radial-gradient(circle,rgba(124,58,237,0.34)_0%,rgba(124,58,237,0.12)_42%,transparent_72%)]"
+            />
+            <span
+                aria-hidden="true"
+                data-profile-ring="true"
+                className="pointer-events-none absolute inset-0 rounded-full border border-violet-300/15 [background:conic-gradient(from_120deg,transparent_0_18%,rgba(196,181,253,.75)_28%,transparent_38_66%,rgba(124,58,237,.65)_78%,transparent_88%)] p-px animate-[spin_18s_linear_infinite]"
+                style={{ animationPlayState: shouldSpinRing ? "running" : "paused" }}
             />
 
             <a
                 ref={cardRef}
                 aria-label="Daniel (@daniyusk) on GitHub (opens in a new tab)"
-                className="group relative isolate block aspect-square w-[88%] overflow-hidden rounded-full border border-white/15 bg-zinc-950 shadow-[0_0_100px_22px_rgba(124,58,237,0.3),0_35px_70px_rgba(0,0,0,0.45)] outline-none will-change-transform [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-violet-300"
+                className="group relative isolate block aspect-square w-[88%] overflow-hidden rounded-full border border-white/15 bg-zinc-950 shadow-[0_24px_48px_rgba(0,0,0,0.45)] outline-none [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-violet-300"
                 href="https://github.com/daniyusk"
                 rel="noreferrer"
                 target="_blank"
@@ -78,9 +119,13 @@ export function ProfileTilt() {
                     <img
                         alt="Daniel's GitHub profile avatar"
                         className="h-full w-full object-cover saturate-[0.92] transition duration-700 group-hover:saturate-110"
+                        decoding="async"
                         draggable="false"
+                        fetchPriority="high"
+                        height={512}
                         onError={() => setImageError(true)}
-                        src="https://github.com/daniyusk.png?size=768"
+                        src="https://github.com/daniyusk.png?size=512"
+                        width={512}
                     />
                 ) : (
                     <div
@@ -98,7 +143,7 @@ export function ProfileTilt() {
                 <span
                     ref={glareRef}
                     aria-hidden="true"
-                    className="absolute -inset-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.52)_0%,rgba(196,181,253,0.2)_18%,transparent_58%)] opacity-0 mix-blend-screen"
+                    className="absolute -inset-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.42)_0%,rgba(196,181,253,0.16)_22%,transparent_60%)] opacity-0"
                 />
 
                 <span className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-center gap-2 pb-[9%] text-xs font-semibold tracking-[0.16em] text-white/90 uppercase [transform:translateZ(35px)] sm:text-sm">

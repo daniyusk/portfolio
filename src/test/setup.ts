@@ -36,7 +36,13 @@ const createMockWebGLContext = () => ({
     enable: vi.fn(),
     blendFunc: vi.fn(),
     viewport: vi.fn(),
-    getExtension: vi.fn(),
+    getParameter: vi.fn(),
+    getExtension: vi.fn((name: string) => {
+        if (name === "WEBGL_lose_context") {
+            return { loseContext: vi.fn() }
+        }
+        return null
+    }),
     createShader: vi.fn(),
     shaderSource: vi.fn(),
     compileShader: vi.fn(),

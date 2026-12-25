@@ -290,10 +290,15 @@ export function Dither({
     const elapsedSecRef = useRef(0)
     const targetMouseRef = useRef({ x: DEFAULT_MOUSE_UV[0], y: DEFAULT_MOUSE_UV[1] })
     const currentMouseRef = useRef({ x: DEFAULT_MOUSE_UV[0], y: DEFAULT_MOUSE_UV[1] })
+    const [waveR, waveG, waveB] = waveColor
+    const waveColorKey = `${waveR},${waveG},${waveB}`
+    const waveColorKeyRef = useRef(waveColorKey)
+    const lastRenderedWaveKeyRef = useRef<string | null>(null)
     const contextLostRef = useRef(false)
     const softwareBlitActiveRef = useRef(false)
 
     waveColorRef.current = waveColor
+    waveColorKeyRef.current = waveColorKey
 
     const [graphicsTier] = useState(() => getGraphicsTier())
     const isPageVisible = useDocumentVisibility()
@@ -328,7 +333,11 @@ export function Dither({
 
             if (softwareBlitActiveRef.current) {
                 const ok = renderSoftwareSnapshotTo2D(canvas, width, height, waveColorRef.current)
-                if (!ok) setUseFallback(true)
+                if (ok) {
+                    lastRenderedWaveKeyRef.current = waveColorKeyRef.current
+                } else {
+                    setUseFallback(true)
+                }
                 return
             }
 
@@ -341,6 +350,7 @@ export function Dither({
                 currentMouseRef.current.y,
                 waveColorRef.current,
             )
+            lastRenderedWaveKeyRef.current = waveColorKeyRef.current
         }
 
         const initRenderer = () => {
@@ -352,6 +362,7 @@ export function Dither({
                 const { width, height } = getContainerSize()
                 if (renderSoftwareSnapshotTo2D(canvas, width, height, waveColorRef.current)) {
                     softwareBlitActiveRef.current = true
+                    lastRenderedWaveKeyRef.current = waveColorKeyRef.current
                     contextLostRef.current = false
                     setUseFallback(false)
                     return
@@ -398,26 +409,36 @@ export function Dither({
     }, [graphicsTier, isSoftwareTier, isStaticMode])
 
     useEffect(() => {
-        if (useFallback) return
+        if (useFallback || lastRenderedWaveKeyRef.current === waveColorKey) return
 
         if (softwareBlitActiveRef.current) {
             const container = containerRef.current
             const canvas = canvasRef.current
             if (!container || !canvas) return
             const rect = container.getBoundingClientRect()
-            renderSoftwareSnapshotTo2D(
-                canvas,
-                rect.width || window.innerWidth || 1280,
-                rect.height || window.innerHeight || 720,
-                waveColor,
-            )
+            if (
+                renderSoftwareSnapshotTo2D(
+                    canvas,
+                    rect.width || window.innerWidth || 1280,
+                    rect.height || window.innerHeight || 720,
+                    waveColorRef.current,
+                )
+            ) {
+                lastRenderedWaveKeyRef.current = waveColorKey
+            }
             return
         }
 
         const activeRenderer = rendererRef.current
         if (!activeRenderer || contextLostRef.current) return
-        activeRenderer.render(elapsedSecRef.current, currentMouseRef.current.x, currentMouseRef.current.y, waveColor)
-    }, [waveColor, useFallback])
+        activeRenderer.render(
+            elapsedSecRef.current,
+            currentMouseRef.current.x,
+            currentMouseRef.current.y,
+            waveColorRef.current,
+        )
+        lastRenderedWaveKeyRef.current = waveColorKey
+    }, [waveColorKey, useFallback])
 
     useEffect(() => {
         if (!shouldAnimate) return

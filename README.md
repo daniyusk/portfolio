@@ -12,7 +12,6 @@ The project presents Daniyusk's work, style and developer identity through a res
 - Tailwind CSS
 - React Router
 - Lucide React
-- class-variance-authority
 - clsx
 - tailwind-merge
 

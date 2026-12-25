@@ -114,7 +114,7 @@ Information density is deliberately kept lean: long explanatory paragraphs are r
 - **Uncluttered Canvas:** Generous negative space centered around high-impact focal points.
 - **Obvious Affordances:** Primary call-to-actions (CTAs) are unmistakably actionable with specular lighting and high contrast.
 - **Cosmic Restraint:** Deep background blacks (`#0a0a0f`) punctured only by surgical violet accents (`#7c3aed`).
-- **Tactile Micro-interactions:** Fluid GSAP reveals and WebGL specular highlights that respond subtly without distracting from content.
+- **Tactile Micro-interactions:** Fluid GSAP reveals and CSS-masked specular highlights that respond subtly without distracting from content.
 
 ## Colors
 
@@ -186,7 +186,7 @@ Depth is established through soft dark glassmorphism, radial glow lighting, and 
 
 - **Background Glows:** Soft ambient radial glows (`radial-gradient(ellipse, rgba(124,58,237,0.08) 0%, transparent 70%)`) that emanate from behind key interactive zones.
 - **Glassmorphism:** `backdrop-blur-xl` / `backdrop-blur-2xl` coupled with subtle translucent borders (`border-white/10` to `border-white/15`) and 1px inset highlights (`shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`).
-- **Specular Highlights:** WebGL-driven specular rim lighting on primary CTA buttons that tracks cursor proximity and angle.
+- **Specular Highlights:** CSS-masked specular rim lighting on primary CTA buttons that tracks cursor proximity and angle without extra WebGL contexts.
 
 ### Shadow Vocabulary
 - **Card Ambient** (`box-shadow: 0 18px 45px rgba(0, 0, 0, 0.25)`): Grounding shadow for floating project cards and containers.
@@ -214,7 +214,7 @@ Buttons provide unmistakable affordances with generous hit targets and instant f
 
 - **Primary Button (`ButtonLink` / `SpecularButton`):**
   - **Shape:** Rounded rectangle (`14px` radius), minimum height `48px` (`min-h-12`).
-  - **Fill & Color:** Electric Violet (`#7c3aed`/90) with white text, top inset highlight, and WebGL specular edge light.
+  - **Fill & Color:** Electric Violet (`#7c3aed`/90) with white text, top inset highlight, and CSS-masked specular edge light.
   - **Hover / Active:** Deepens to Violet-500 (`#5b21b6`), with a subtle active press scale (`active:scale-[0.97]`).
   - **Purpose:** The unambiguous primary destination on the page (e.g., "View Projects").
 

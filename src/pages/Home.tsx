@@ -10,9 +10,12 @@ import { ProfileTilt } from "@/components/ProfileTilt"
 import { FeaturedProjectsSection } from "@/components/Projects"
 import { TechSkillsSection } from "@/components/TechSkillsSection"
 import { typography } from "@/components/Typography"
+import { useInViewport } from "@/hooks/useInViewport"
 
 export function Home() {
     const pageRef = useRef<HTMLElement>(null)
+    const heroRef = useRef<HTMLElement>(null)
+    const isHeroVisible = useInViewport(heroRef, { rootMargin: "120px" })
 
     useEffect(() => {
         const page = pageRef.current
@@ -35,9 +38,10 @@ export function Home() {
 
     return (
         <main ref={pageRef} className="relative isolate min-h-screen overflow-x-hidden">
-            <Dither />
+            <Dither active={isHeroVisible} />
             <div className="relative z-10 w-full min-h-screen flex flex-col justify-center">
                 <section
+                    ref={heroRef}
                     aria-labelledby="hero-title"
                     className="
                         mx-auto

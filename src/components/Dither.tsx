@@ -1,22 +1,21 @@
-import { Canvas, useFrame, useThree } from "@react-three/fiber"
-import { useEffect, useMemo, useRef, useState } from "react"
-import * as THREE from "three"
+import { useEffect, useRef, useState } from "react"
+import { useDocumentVisibility } from "@/hooks/useDocumentVisibility"
+import { useMediaPreferences } from "@/hooks/useMediaPreferences"
+import { getGraphicsTier } from "@/utils/graphicsCapability"
 
-const vertexShader = `
-varying vec2 vUv;
+const VERTEX_SHADER = `
+attribute vec2 aPosition;
 void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = vec4(aPosition, 0.0, 1.0);
 }
 `
 
-const fragmentShader = `
+const FRAGMENT_SHADER = `
 precision highp float;
 uniform vec2 resolution;
 uniform float time;
-uniform vec2 mousePos;
+uniform vec2 mouseUv;
 uniform vec3 waveColor;
-varying vec2 vUv;
 
 vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
@@ -61,20 +60,14 @@ float fbm(vec2 p) {
   return value;
 }
 
+float bayer2(vec2 a) {
+  a = floor(a);
+  vec2 b = mod(a, 2.0);
+  return (2.0 * b.y + 3.0 * b.x - 4.0 * b.x * b.y) * 0.25;
+}
+
 float bayer8(vec2 position) {
-  int x = int(mod(position.x, 8.0));
-  int y = int(mod(position.y, 8.0));
-  int index = y * 8 + x;
-  float matrix[64];
-  matrix[0]=0.0; matrix[1]=48.0; matrix[2]=12.0; matrix[3]=60.0; matrix[4]=3.0; matrix[5]=51.0; matrix[6]=15.0; matrix[7]=63.0;
-  matrix[8]=32.0; matrix[9]=16.0; matrix[10]=44.0; matrix[11]=28.0; matrix[12]=35.0; matrix[13]=19.0; matrix[14]=47.0; matrix[15]=31.0;
-  matrix[16]=8.0; matrix[17]=56.0; matrix[18]=4.0; matrix[19]=52.0; matrix[20]=11.0; matrix[21]=59.0; matrix[22]=7.0; matrix[23]=55.0;
-  matrix[24]=40.0; matrix[25]=24.0; matrix[26]=36.0; matrix[27]=20.0; matrix[28]=43.0; matrix[29]=27.0; matrix[30]=39.0; matrix[31]=23.0;
-  matrix[32]=2.0; matrix[33]=50.0; matrix[34]=14.0; matrix[35]=62.0; matrix[36]=1.0; matrix[37]=49.0; matrix[38]=13.0; matrix[39]=61.0;
-  matrix[40]=34.0; matrix[41]=18.0; matrix[42]=46.0; matrix[43]=30.0; matrix[44]=33.0; matrix[45]=17.0; matrix[46]=45.0; matrix[47]=29.0;
-  matrix[48]=10.0; matrix[49]=58.0; matrix[50]=6.0; matrix[51]=54.0; matrix[52]=9.0; matrix[53]=57.0; matrix[54]=5.0; matrix[55]=53.0;
-  matrix[56]=42.0; matrix[57]=26.0; matrix[58]=38.0; matrix[59]=22.0; matrix[60]=41.0; matrix[61]=25.0; matrix[62]=37.0; matrix[63]=21.0;
-  return matrix[index] / 64.0;
+  return bayer2(position) + bayer2(position * 0.5) * 0.25 + bayer2(position * 0.25) * 0.0625;
 }
 
 void main() {
@@ -84,112 +77,475 @@ void main() {
   vec2 drift = point + vec2(time * -0.035, time * -0.026);
   float field = fbm(point * 2.2 + fbm(drift * 2.4));
 
-  vec2 mouse = mousePos / resolution;
-  mouse.y = 1.0 - mouse.y;
+  vec2 mouse = vec2(mouseUv.x, 1.0 - mouseUv.y);
   vec2 mousePoint = mouse - 0.5;
   mousePoint.x *= resolution.x / resolution.y;
   float influence = 1.0 - smoothstep(0.0, 0.52, distance(point, mousePoint));
   field -= influence * 0.22;
 
-  float threshold = bayer8(floor(gl_FragCoord.xy / 2.35)) - 0.25;
+  float threshold = bayer8(floor(gl_FragCoord.xy)) - 0.25;
   float quantized = floor(clamp(field + threshold * 0.28, 0.0, 1.0) * 3.0 + 0.5) / 3.0;
   vec3 color = mix(vec3(0.018, 0.014, 0.035), waveColor, quantized);
   gl_FragColor = vec4(color, 1.0);
 }
 `
 
-interface DitherPlaneProps {
-    waveColor?: [number, number, number]
-    disableAnimation?: boolean
+const DITHER_CELL_CSS_PX = 2.25
+const MAX_RENDER_WIDTH = 960
+const MAX_RENDER_HEIGHT = 540
+const DEFAULT_MOUSE_UV: [number, number] = [0.72, 0.4]
+const FULLSCREEN_TRIANGLE = new Float32Array([-1, -1, 3, -1, -1, 3])
+const WEBGL_CONTEXT_IDS = ["webgl2", "webgl", "experimental-webgl"] as const
+const TARGET_FRAME_INTERVAL_MS = 1000 / 30
+const SLOW_FRAME_THRESHOLD_MS = 65
+const MAX_WATCHDOG_FRAME_GAP_MS = 500
+const MAX_CONSECUTIVE_SLOW_FRAMES = 6
+const WATCHDOG_WARMUP_DRAWS = 2
+
+interface NativeDitherRenderer {
+    resize: (width: number, height: number) => void
+    render: (time: number, mouseX: number, mouseY: number, waveColor: [number, number, number]) => void
+    dispose: () => void
 }
 
-function DitherPlane({ waveColor = [0.48, 0.23, 0.93], disableAnimation = false }: DitherPlaneProps) {
-    const materialRef = useRef<THREE.ShaderMaterial>(null)
-    const targetMouse = useRef(new THREE.Vector2())
-    const { viewport, size, gl } = useThree()
+function computeBufferDimensions(cssWidth: number, cssHeight: number): [number, number] {
+    const safeW = Math.max(1, cssWidth)
+    const safeH = Math.max(1, cssHeight)
+    const rawW = Math.max(1, Math.round(safeW / DITHER_CELL_CSS_PX))
+    const rawH = Math.max(1, Math.round(safeH / DITHER_CELL_CSS_PX))
+    const scale = Math.min(1, MAX_RENDER_WIDTH / rawW, MAX_RENDER_HEIGHT / rawH)
+    return [Math.max(1, Math.round(rawW * scale)), Math.max(1, Math.round(rawH * scale))]
+}
 
-    const uniforms = useMemo(
-        () => ({
-            time: { value: 0 },
-            resolution: { value: new THREE.Vector2(1, 1) },
-            mousePos: { value: new THREE.Vector2(0, 0) },
-            waveColor: { value: new THREE.Color() },
-        }),
-        [],
-    )
+function compileShader(
+    gl: WebGLRenderingContext | WebGL2RenderingContext,
+    type: number,
+    source: string,
+): WebGLShader | null {
+    const shader = gl.createShader(type)
+    if (!shader) return null
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        gl.deleteShader?.(shader)
+        return null
+    }
+    return shader
+}
 
-    useEffect(() => {
-        uniforms.waveColor.value.set(...waveColor)
-    }, [waveColor, uniforms])
+function createNativeDitherRenderer(
+    canvas: HTMLCanvasElement,
+    preserveDrawingBuffer = false,
+): NativeDitherRenderer | null {
+    const attributes: WebGLContextAttributes = {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer,
+    }
 
-    useEffect(() => {
-        const handlePointerMove = (event: PointerEvent) => {
-            targetMouse.current.set(event.clientX, event.clientY)
+    let gl: WebGLRenderingContext | WebGL2RenderingContext | null = null
+    for (const contextId of WEBGL_CONTEXT_IDS) {
+        try {
+            gl = canvas.getContext(contextId, attributes) as WebGLRenderingContext | WebGL2RenderingContext | null
+            if (gl) break
+        } catch {
+            // Try next WebGL context id.
         }
-        window.addEventListener("pointermove", handlePointerMove, { passive: true })
-        return () => window.removeEventListener("pointermove", handlePointerMove)
-    }, [])
+    }
+    if (!gl) return null
 
-    useEffect(() => {
-        const dpr = gl.getPixelRatio()
-        uniforms.resolution.value.set(size.width * dpr, size.height * dpr)
-        if (targetMouse.current.lengthSq() === 0) {
-            targetMouse.current.set(size.width * 0.72, size.height * 0.4)
-            uniforms.mousePos.value.copy(targetMouse.current)
+    const vertexShader = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER)
+    const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER)
+    if (!vertexShader || !fragmentShader) {
+        if (vertexShader) gl.deleteShader?.(vertexShader)
+        if (fragmentShader) gl.deleteShader?.(fragmentShader)
+        return null
+    }
+
+    const program = gl.createProgram()
+    if (!program) {
+        gl.deleteShader?.(vertexShader)
+        gl.deleteShader?.(fragmentShader)
+        return null
+    }
+
+    gl.attachShader(program, vertexShader)
+    gl.attachShader(program, fragmentShader)
+    gl.linkProgram(program)
+    gl.deleteShader?.(vertexShader)
+    gl.deleteShader?.(fragmentShader)
+
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        gl.deleteProgram?.(program)
+        return null
+    }
+
+    const positionBuffer = gl.createBuffer()
+    if (!positionBuffer) {
+        gl.deleteProgram?.(program)
+        return null
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer)
+    gl.bufferData(gl.ARRAY_BUFFER, FULLSCREEN_TRIANGLE, gl.STATIC_DRAW)
+
+    const positionLocation = gl.getAttribLocation(program, "aPosition")
+    const resolutionLocation = gl.getUniformLocation(program, "resolution")
+    const timeLocation = gl.getUniformLocation(program, "time")
+    const mouseUvLocation = gl.getUniformLocation(program, "mouseUv")
+    const waveColorLocation = gl.getUniformLocation(program, "waveColor")
+
+    gl.useProgram(program)
+    if (positionLocation >= 0) {
+        gl.enableVertexAttribArray?.(positionLocation)
+        gl.vertexAttribPointer?.(positionLocation, 2, gl.FLOAT, false, 0, 0)
+    }
+
+    let bufferWidth = 1
+    let bufferHeight = 1
+
+    const resize = (cssWidth: number, cssHeight: number) => {
+        const [nextW, nextH] = computeBufferDimensions(cssWidth, cssHeight)
+        if (canvas.width !== nextW || canvas.height !== nextH) {
+            canvas.width = nextW
+            canvas.height = nextH
         }
-    }, [gl, size, uniforms])
+        bufferWidth = nextW
+        bufferHeight = nextH
+        gl.viewport(0, 0, nextW, nextH)
+    }
 
-    useFrame(({ clock }, delta) => {
-        if (!materialRef.current) return
-        if (!disableAnimation) {
-            uniforms.time.value = clock.elapsedTime
+    const render = (time: number, mouseX: number, mouseY: number, waveColor: [number, number, number]) => {
+        gl.useProgram(program)
+        gl.uniform2f?.(resolutionLocation, bufferWidth, bufferHeight)
+        gl.uniform1f?.(timeLocation, time)
+        gl.uniform2f?.(mouseUvLocation, mouseX, mouseY)
+        gl.uniform3f?.(waveColorLocation, waveColor[0], waveColor[1], waveColor[2])
+        gl.drawArrays?.(gl.TRIANGLES, 0, 3)
+    }
+
+    const dispose = () => {
+        gl.deleteBuffer?.(positionBuffer)
+        gl.deleteProgram?.(program)
+        gl.getExtension?.("WEBGL_lose_context")?.loseContext?.()
+    }
+
+    return { resize, render, dispose }
+}
+
+/**
+ * In software-rendered browsers (hardware acceleration disabled), renders a single
+ * crisp dither frame via a short-lived WebGL context, copies it to a 2D bitmap canvas,
+ * and immediately releases the WebGL context so idle CPU usage stays at zero.
+ */
+function renderSoftwareSnapshotTo2D(
+    targetCanvas: HTMLCanvasElement,
+    cssWidth: number,
+    cssHeight: number,
+    waveColor: [number, number, number],
+): boolean {
+    const ctx2d = targetCanvas.getContext("2d")
+    if (!ctx2d) return false
+
+    const offscreen = document.createElement("canvas")
+    const tempRenderer = createNativeDitherRenderer(offscreen, true)
+    if (!tempRenderer) return false
+
+    try {
+        tempRenderer.resize(cssWidth, cssHeight)
+        tempRenderer.render(0, DEFAULT_MOUSE_UV[0], DEFAULT_MOUSE_UV[1], waveColor)
+        if (targetCanvas.width !== offscreen.width || targetCanvas.height !== offscreen.height) {
+            targetCanvas.width = offscreen.width
+            targetCanvas.height = offscreen.height
         }
-        uniforms.mousePos.value.lerp(targetMouse.current, Math.min(1, delta * 4))
-    })
-
-    return (
-        <mesh scale={[viewport.width, viewport.height, 1]}>
-            <planeGeometry args={[1, 1]} />
-            <shaderMaterial
-                ref={materialRef}
-                fragmentShader={fragmentShader}
-                uniforms={uniforms}
-                vertexShader={vertexShader}
-            />
-        </mesh>
-    )
+        ctx2d.drawImage(offscreen, 0, 0)
+        return true
+    } catch {
+        return false
+    } finally {
+        tempRenderer.dispose()
+    }
 }
 
 export interface DitherProps {
     waveColor?: [number, number, number]
     className?: string
     disableAnimation?: boolean
+    active?: boolean
 }
 
-export function Dither({ waveColor = [0.48, 0.23, 0.93], className = "", disableAnimation = false }: DitherProps) {
-    const [isPageVisible, setIsPageVisible] = useState(() =>
-        typeof document !== "undefined" ? !document.hidden : true,
-    )
+export function Dither({
+    waveColor = [0.48, 0.23, 0.93],
+    className = "",
+    disableAnimation = false,
+    active = true,
+}: DitherProps) {
+    const containerRef = useRef<HTMLDivElement>(null)
+    const canvasRef = useRef<HTMLCanvasElement>(null)
+    const rendererRef = useRef<NativeDitherRenderer | null>(null)
+    const waveColorRef = useRef<[number, number, number]>(waveColor)
+    const elapsedSecRef = useRef(0)
+    const targetMouseRef = useRef({ x: DEFAULT_MOUSE_UV[0], y: DEFAULT_MOUSE_UV[1] })
+    const currentMouseRef = useRef({ x: DEFAULT_MOUSE_UV[0], y: DEFAULT_MOUSE_UV[1] })
+    const [waveR, waveG, waveB] = waveColor
+    const waveColorKey = `${waveR},${waveG},${waveB}`
+    const waveColorKeyRef = useRef(waveColorKey)
+    const lastRenderedWaveKeyRef = useRef<string | null>(null)
+    const contextLostRef = useRef(false)
+    const softwareBlitActiveRef = useRef(false)
+
+    waveColorRef.current = waveColor
+    waveColorKeyRef.current = waveColorKey
+
+    const [graphicsTier] = useState(() => getGraphicsTier())
+    const isPageVisible = useDocumentVisibility()
+    const { prefersReducedMotion, canHoverFinePointer } = useMediaPreferences()
+    const [useFallback, setUseFallback] = useState(() => graphicsTier === "none")
+    const [isFrozenByWatchdog, setIsFrozenByWatchdog] = useState(false)
+
+    const isSoftwareTier = graphicsTier === "software"
+    const isStaticMode = disableAnimation || prefersReducedMotion || isSoftwareTier || isFrozenByWatchdog
+    const shouldAnimate = !isStaticMode && active && isPageVisible && !useFallback && graphicsTier === "hardware"
 
     useEffect(() => {
-        const handleVisibilityChange = () => {
-            setIsPageVisible(!document.hidden)
+        if (graphicsTier === "none") {
+            setUseFallback(true)
+            return
         }
-        document.addEventListener("visibilitychange", handleVisibilityChange)
-        return () => document.removeEventListener("visibilitychange", handleVisibilityChange)
-    }, [])
 
-    const shouldAnimate = !disableAnimation && isPageVisible
+        const container = containerRef.current
+        const canvas = canvasRef.current
+        if (!container || !canvas) return
+
+        const getContainerSize = () => {
+            const rect = container.getBoundingClientRect()
+            return {
+                width: rect.width || window.innerWidth || 1280,
+                height: rect.height || window.innerHeight || 720,
+            }
+        }
+
+        const syncSizeAndDraw = () => {
+            const { width, height } = getContainerSize()
+
+            if (softwareBlitActiveRef.current) {
+                const ok = renderSoftwareSnapshotTo2D(canvas, width, height, waveColorRef.current)
+                if (ok) {
+                    lastRenderedWaveKeyRef.current = waveColorKeyRef.current
+                } else {
+                    setUseFallback(true)
+                }
+                return
+            }
+
+            const activeRenderer = rendererRef.current
+            if (!activeRenderer || contextLostRef.current) return
+            activeRenderer.resize(width, height)
+            activeRenderer.render(
+                elapsedSecRef.current,
+                currentMouseRef.current.x,
+                currentMouseRef.current.y,
+                waveColorRef.current,
+            )
+            lastRenderedWaveKeyRef.current = waveColorKeyRef.current
+        }
+
+        const initRenderer = () => {
+            rendererRef.current?.dispose()
+            rendererRef.current = null
+            softwareBlitActiveRef.current = false
+
+            if (isSoftwareTier) {
+                const { width, height } = getContainerSize()
+                if (renderSoftwareSnapshotTo2D(canvas, width, height, waveColorRef.current)) {
+                    softwareBlitActiveRef.current = true
+                    lastRenderedWaveKeyRef.current = waveColorKeyRef.current
+                    contextLostRef.current = false
+                    setUseFallback(false)
+                    return
+                }
+            }
+
+            const nextRenderer = createNativeDitherRenderer(canvas, isStaticMode)
+            rendererRef.current = nextRenderer
+            if (!nextRenderer) {
+                setUseFallback(true)
+                return
+            }
+            contextLostRef.current = false
+            setUseFallback(false)
+            syncSizeAndDraw()
+        }
+
+        initRenderer()
+
+        const resizeObserver = new ResizeObserver(syncSizeAndDraw)
+        resizeObserver.observe(container)
+
+        const handleContextLost = (event: Event) => {
+            event.preventDefault()
+            contextLostRef.current = true
+            setUseFallback(true)
+        }
+
+        const handleContextRestored = () => {
+            initRenderer()
+        }
+
+        canvas.addEventListener("webglcontextlost", handleContextLost)
+        canvas.addEventListener("webglcontextrestored", handleContextRestored)
+
+        return () => {
+            resizeObserver.disconnect()
+            canvas.removeEventListener("webglcontextlost", handleContextLost)
+            canvas.removeEventListener("webglcontextrestored", handleContextRestored)
+            rendererRef.current?.dispose()
+            rendererRef.current = null
+            softwareBlitActiveRef.current = false
+        }
+    }, [graphicsTier, isSoftwareTier, isStaticMode])
+
+    useEffect(() => {
+        if (useFallback || lastRenderedWaveKeyRef.current === waveColorKey) return
+
+        if (softwareBlitActiveRef.current) {
+            const container = containerRef.current
+            const canvas = canvasRef.current
+            if (!container || !canvas) return
+            const rect = container.getBoundingClientRect()
+            if (
+                renderSoftwareSnapshotTo2D(
+                    canvas,
+                    rect.width || window.innerWidth || 1280,
+                    rect.height || window.innerHeight || 720,
+                    waveColorRef.current,
+                )
+            ) {
+                lastRenderedWaveKeyRef.current = waveColorKey
+            }
+            return
+        }
+
+        const activeRenderer = rendererRef.current
+        if (!activeRenderer || contextLostRef.current) return
+        activeRenderer.render(
+            elapsedSecRef.current,
+            currentMouseRef.current.x,
+            currentMouseRef.current.y,
+            waveColorRef.current,
+        )
+        lastRenderedWaveKeyRef.current = waveColorKey
+    }, [waveColorKey, useFallback])
+
+    useEffect(() => {
+        if (!shouldAnimate) return
+
+        const handlePointerMove = (event: PointerEvent) => {
+            const width = window.innerWidth || 1
+            const height = window.innerHeight || 1
+            targetMouseRef.current.x = Math.min(1, Math.max(0, event.clientX / width))
+            targetMouseRef.current.y = Math.min(1, Math.max(0, event.clientY / height))
+        }
+
+        if (canHoverFinePointer) {
+            window.addEventListener("pointermove", handlePointerMove, { passive: true })
+        }
+
+        let rafId: number | null = null
+        let lastDrawTime = performance.now()
+        let lastRafTime = lastDrawTime
+        let drawCount = 0
+        let consecutiveSlowFrames = 0
+
+        const tick = (now: number) => {
+            const activeRenderer = rendererRef.current
+            if (!activeRenderer || contextLostRef.current) {
+                rafId = null
+                return
+            }
+
+            const rafGap = now - lastRafTime
+            lastRafTime = now
+
+            const elapsedSinceDraw = now - lastDrawTime
+            if (elapsedSinceDraw >= TARGET_FRAME_INTERVAL_MS) {
+                const delta = Math.min(elapsedSinceDraw / 1000, 0.1)
+                lastDrawTime = now
+                elapsedSecRef.current += delta
+
+                const lerpFactor = Math.min(1, delta * 4)
+                currentMouseRef.current.x += (targetMouseRef.current.x - currentMouseRef.current.x) * lerpFactor
+                currentMouseRef.current.y += (targetMouseRef.current.y - currentMouseRef.current.y) * lerpFactor
+
+                const renderStart = performance.now()
+                activeRenderer.render(
+                    elapsedSecRef.current,
+                    currentMouseRef.current.x,
+                    currentMouseRef.current.y,
+                    waveColorRef.current,
+                )
+                const renderDuration = performance.now() - renderStart
+                drawCount += 1
+
+                if (drawCount > WATCHDOG_WARMUP_DRAWS) {
+                    const isSlow =
+                        renderDuration > SLOW_FRAME_THRESHOLD_MS ||
+                        (rafGap > SLOW_FRAME_THRESHOLD_MS && rafGap < MAX_WATCHDOG_FRAME_GAP_MS)
+                    if (isSlow) {
+                        consecutiveSlowFrames += 1
+                        if (consecutiveSlowFrames >= MAX_CONSECUTIVE_SLOW_FRAMES) {
+                            setIsFrozenByWatchdog(true)
+                            rafId = null
+                            return
+                        }
+                    } else {
+                        consecutiveSlowFrames = 0
+                    }
+                }
+            }
+
+            rafId = requestAnimationFrame(tick)
+        }
+
+        rafId = requestAnimationFrame(tick)
+
+        return () => {
+            if (canHoverFinePointer) {
+                window.removeEventListener("pointermove", handlePointerMove)
+            }
+            if (rafId !== null) cancelAnimationFrame(rafId)
+        }
+    }, [shouldAnimate, canHoverFinePointer])
+
+    const [r, g, b] = waveColor
+    const fallbackRgb = `${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}`
+    const renderMode = useFallback ? "fallback" : shouldAnimate ? "animated" : "static"
 
     return (
-        <div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-0 opacity-80 ${className}`}>
-            <Canvas
-                camera={{ position: [0, 0, 1] }}
-                dpr={[1, 1.5]}
-                gl={{ antialias: false, powerPreference: "high-performance" }}
-            >
-                <DitherPlane waveColor={waveColor} disableAnimation={!shouldAnimate} />
-            </Canvas>
+        <div
+            ref={containerRef}
+            aria-hidden="true"
+            data-dither-mode={renderMode}
+            className={`pointer-events-none fixed inset-0 z-0 opacity-80 ${className}`}
+        >
+            {useFallback && (
+                <div
+                    data-dither-fallback="true"
+                    className="absolute inset-0 h-full w-full"
+                    style={{
+                        background: `radial-gradient(ellipse 72% 62% at 72% 40%, rgba(${fallbackRgb}, 0.34) 0%, rgba(${fallbackRgb}, 0.12) 44%, rgb(5, 4, 9) 88%)`,
+                    }}
+                />
+            )}
+            {graphicsTier !== "none" && (
+                <canvas
+                    ref={canvasRef}
+                    className={useFallback ? "hidden" : "block h-full w-full [image-rendering:pixelated]"}
+                />
+            )}
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_42%,transparent_0%,rgba(10,10,15,0.18)_32%,rgba(10,10,15,0.88)_82%)]" />
         </div>
     )

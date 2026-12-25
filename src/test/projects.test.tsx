@@ -604,6 +604,40 @@ describe("AccordionGallery Component", () => {
         expect(mediaContainer).toHaveClass("inset-0", "h-full", "w-full")
         expect(mediaContainer).toHaveStyle({ width: "100%", height: "100%" })
     })
+
+    it("mounts ResizeObserver only once when switching active panels and uses compositor dim overlays", () => {
+        const originalResizeObserver = globalThis.ResizeObserver
+        let observerConstructCount = 0
+        const observeSpy = vi.fn()
+        const disconnectSpy = vi.fn()
+
+        globalThis.ResizeObserver = class MockResizeObserver {
+            constructor() {
+                observerConstructCount += 1
+            }
+            observe = observeSpy
+            unobserve = vi.fn()
+            disconnect = disconnectSpy
+        } as unknown as typeof ResizeObserver
+
+        const { container, unmount } = render(<AccordionGallery projects={projectsData} trigger="hover" />)
+
+        expect(observerConstructCount).toBe(1)
+        expect(observeSpy).toHaveBeenCalledTimes(1)
+        expect(container.querySelectorAll('[data-ag-dim="true"]')).toHaveLength(projectsData.length)
+        expect(container.querySelectorAll(".backdrop-blur-md")).toHaveLength(0)
+
+        const secondPanel = screen.getByRole("button", { name: /project: project: far/i })
+        fireEvent.mouseEnter(secondPanel)
+        expect(secondPanel).toHaveAttribute("aria-current", "true")
+        expect(observerConstructCount).toBe(1)
+        expect(disconnectSpy).not.toHaveBeenCalled()
+
+        unmount()
+        expect(disconnectSpy).toHaveBeenCalledTimes(1)
+
+        globalThis.ResizeObserver = originalResizeObserver
+    })
 })
 
 describe("FeaturedProjectsSection Component", () => {

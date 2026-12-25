@@ -10,6 +10,7 @@ import { FeaturedProjectsSection } from "@/components/Projects"
 import { getAllProjects, getAllTags, getFeaturedProjects, getProjectById, projectsData } from "@/data/projects"
 import { Projects } from "@/pages/Projects"
 import type { Project } from "@/types/project"
+import { getVideoSources } from "@/utils/projectMedia"
 
 // Mock Dither to avoid WebGL context issues in unit test environment
 vi.mock("@/components/Dither", () => ({
@@ -101,6 +102,16 @@ describe("Projects Data Model & Helpers", () => {
         expect(projectFar?.media.every((media) => media.type === "video" && media.url.endsWith(".mp4"))).toBe(true)
         expect(projectFar?.media.every((media) => !("thumbnailUrl" in media))).toBe(true)
         expect(projectFar?.media.some((media) => media.url === projectFar.cover?.url)).toBe(false)
+
+        const stealVideo = stealAGarden?.media[0]
+        expect(stealVideo?.type).toBe("video")
+        if (stealVideo?.type === "video") {
+            expect(stealVideo.webmUrl).toBe("/media/projects/steal-a-garden-combat.webm")
+            expect(getVideoSources(stealVideo)).toEqual([
+                { src: "/media/projects/steal-a-garden-combat.webm", type: "video/webm" },
+                { src: "/media/projects/steal-a-garden-combat.mp4", type: "video/mp4" },
+            ])
+        }
     })
 
     it("getAllTags returns sorted unique tags across all projects", () => {
@@ -187,7 +198,12 @@ describe("MediaViewer Component", () => {
         expect(player).toHaveAttribute("data-load", "eager")
         expect(video).not.toHaveAttribute("controls")
         expect(container.querySelector("[data-media-provider]")).toHaveClass("[&>video]:object-contain")
-        expect(container.querySelector('video[src="https://example.com/video.mp4"].scale-125')).toBeInTheDocument()
+        expect(container.querySelectorAll("video")).toHaveLength(1)
+        const ambienceCanvas = container.querySelector('[data-ambience-canvas="true"]')
+        expect(ambienceCanvas).toBeInTheDocument()
+        expect(ambienceCanvas).toHaveAttribute("width", "24")
+        expect(ambienceCanvas).toHaveAttribute("height", "14")
+        expect(ambienceCanvas).toHaveClass("scale-110", "opacity-45", "brightness-75")
         expect(container.querySelector("img")).not.toBeInTheDocument()
         expect(player).not.toHaveAttribute("data-poster")
         expect(screen.getAllByRole("button", { name: /play/i })).toHaveLength(2)
@@ -365,7 +381,19 @@ describe("ProjectCard Component", () => {
         expect(screen.queryByText("01")).not.toBeInTheDocument()
     })
 
-    it("plays video previews only while hovered and resets them afterward", () => {
+    it("mounts native video previews lazily only on hover and resets them afterward", () => {
+        const originalMatchMedia = window.matchMedia
+        window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+            matches: query === "(hover: hover) and (pointer: fine)",
+            media: query,
+            onchange: null,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            dispatchEvent: vi.fn(),
+        }))
+
         const videoProject: Project = {
             ...mockSingleProject,
             cover: {
@@ -376,6 +404,7 @@ describe("ProjectCard Component", () => {
                 {
                     type: "video",
                     url: "https://example.com/demo.mp4",
+                    webmUrl: "https://example.com/demo.webm",
                     alt: "Static video preview",
                     fitMode: "contain",
                     previewTimestamp: 3,
@@ -385,30 +414,33 @@ describe("ProjectCard Component", () => {
         }
 
         const { container } = render(<ProjectCard project={videoProject} />)
-        const player = container.querySelector("[data-media-player]")
         const card = screen.getByRole("button", { name: /view details for test system alpha/i })
 
-        expect(player).not.toHaveAttribute("data-autoplay")
-        expect(player).toHaveAttribute("data-loop")
-        expect(player).toHaveAttribute("data-muted")
-        expect(player).toHaveAttribute("data-load", "eager")
-        expect(player).toHaveAttribute("data-preview-start", "3")
-        expect(player).toHaveAttribute("data-clip-end", "7")
-        expect(player).not.toHaveAttribute("data-poster")
-        expect(container.querySelector("[data-media-provider]")).toHaveClass("[&>video]:object-cover")
-        expect(container.querySelector("video")).toHaveClass("object-cover")
-        expect(container.querySelector("video")).toHaveStyle({ objectFit: "cover" })
-        expect(player).toHaveClass("opacity-0")
+        // No video or Vidstack player should be mounted before hover
+        expect(container.querySelector("[data-media-player]")).not.toBeInTheDocument()
+        expect(container.querySelector("video")).not.toBeInTheDocument()
         const cover = screen.getByRole("img", { name: /dedicated project cover/i })
         expect(cover).toHaveClass("object-cover")
         expect(cover).toHaveAttribute("src", "https://example.com/cover.jpg")
         expect(container.querySelectorAll("img")).toHaveLength(1)
 
         fireEvent.mouseEnter(card)
-        expect(player).toHaveClass("opacity-100")
+        const video = container.querySelector('[data-preview-video="true"]') as HTMLVideoElement
+        expect(video).toBeInTheDocument()
+        expect(video).toHaveAttribute("data-source", "https://example.com/demo.mp4")
+        expect(video).toHaveAttribute("data-preview-start", "3")
+        expect(video).toHaveAttribute("data-clip-end", "7")
+        expect(video).toHaveClass("object-cover", "opacity-100")
+        const sources = Array.from(video.querySelectorAll("source"))
+        expect(sources.map((s) => [s.getAttribute("src"), s.getAttribute("type")])).toEqual([
+            ["https://example.com/demo.webm", "video/webm"],
+            ["https://example.com/demo.mp4", "video/mp4"],
+        ])
 
         fireEvent.mouseLeave(card)
-        expect(player).toHaveClass("opacity-0")
+        expect(video).toHaveClass("opacity-0")
+
+        window.matchMedia = originalMatchMedia
     })
 
     it("keeps GIF thumbnails static until hover", () => {
@@ -438,6 +470,18 @@ describe("ProjectCard Component", () => {
     })
 
     it("keeps the static cover visible when a video preview fails", async () => {
+        const originalMatchMedia = window.matchMedia
+        window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+            matches: query === "(hover: hover) and (pointer: fine)",
+            media: query,
+            onchange: null,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            dispatchEvent: vi.fn(),
+        }))
+
         const videoProject: Project = {
             ...mockSingleProject,
             cover: {
@@ -454,14 +498,19 @@ describe("ProjectCard Component", () => {
         }
 
         const { container } = render(<ProjectCard project={videoProject} />)
-        const player = container.querySelector("[data-media-player]")
+        const card = screen.getByRole("button", { name: /view details for test system alpha/i })
+
+        fireEvent.mouseEnter(card)
         const video = container.querySelector("video")
+        expect(video).toBeInTheDocument()
 
         fireEvent.error(video as HTMLVideoElement)
-        fireEvent.mouseEnter(screen.getByRole("button", { name: /view details for test system alpha/i }))
+        fireEvent.mouseEnter(card)
 
-        await waitFor(() => expect(player).toHaveClass("opacity-0"))
+        await waitFor(() => expect(container.querySelector("video")).not.toBeInTheDocument())
         expect(screen.getByRole("img", { name: /fallback project cover/i })).toBeVisible()
+
+        window.matchMedia = originalMatchMedia
     })
 })
 
@@ -513,8 +562,12 @@ describe("ProjectModal Component", () => {
 
         expect(player).toHaveAttribute("data-source", "/media/projects/project-far-menu.mp4")
         expect(player).not.toHaveAttribute("data-poster")
-        expect(document.querySelectorAll("video")).toHaveLength(2)
-        expect(document.querySelector("video.scale-125")).toHaveClass("blur-2xl", "opacity-40", "brightness-75")
+        expect(document.querySelectorAll("video")).toHaveLength(1)
+        expect(document.querySelector('[data-ambience-canvas="true"]')).toHaveClass(
+            "scale-110",
+            "opacity-45",
+            "brightness-75",
+        )
         expect(document.querySelector(".cosmic-slider-preview img")).not.toBeInTheDocument()
         expect(screen.queryByRole("img", { name: /project far logo cover/i })).not.toBeInTheDocument()
     })

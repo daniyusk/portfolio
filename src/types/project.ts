@@ -17,6 +17,7 @@ export type ProjectMedia = ProjectMediaBase &
         | { type: "image"; thumbnailUrl?: string }
         | {
               type: "video"
+              webmUrl?: string
               previewTimestamp?: number
               playbackRange?: PlaybackRange
           }

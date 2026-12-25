@@ -20,6 +20,7 @@ export const projectsData: Project[] = [
             {
                 type: "video",
                 url: "/media/projects/steal-a-garden-combat.mp4",
+                webmUrl: "/media/projects/steal-a-garden-combat.webm",
                 alt: "Steal a Garden combat system gameplay",
                 caption: "Refactored combat flow, hit feedback, and character interactions",
                 fitMode: "contain",
@@ -51,6 +52,7 @@ export const projectsData: Project[] = [
             {
                 type: "video",
                 url: "/media/projects/project-far-menu.mp4",
+                webmUrl: "/media/projects/project-far-menu.webm",
                 alt: "Project FAR reactive main menu",
                 caption: "Reactive space-themed menu and navigation states",
                 fitMode: "contain",
@@ -60,6 +62,7 @@ export const projectsData: Project[] = [
             {
                 type: "video",
                 url: "/media/projects/project-far-crafting.mp4",
+                webmUrl: "/media/projects/project-far-crafting.webm",
                 alt: "Project FAR crafting interface",
                 caption: "Crafting recipes, requirements, and localized UI states",
                 fitMode: "contain",

@@ -1,3 +1,4 @@
+import "@vidstack/react/player/styles/base.css"
 import {
     Controls,
     FullscreenButton,
@@ -12,9 +13,10 @@ import {
     VolumeSlider,
 } from "@vidstack/react"
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react"
-import { useRef } from "react"
+import { useCallback, useMemo, useRef } from "react"
 import { cn } from "@/styles/utils"
-import { getPlaybackRange, type ProjectVideoMedia } from "@/utils/projectMedia"
+import { isHardwareAccelerated } from "@/utils/graphicsCapability"
+import { getPlaybackRange, getPreferredVideoUrl, type ProjectVideoMedia } from "@/utils/projectMedia"
 
 interface VideoPlayerProps {
     media: ProjectVideoMedia
@@ -26,7 +28,7 @@ interface VideoPlayerProps {
 }
 
 const controlButtonClass =
-    "pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/45 text-zinc-100 outline-none backdrop-blur-md transition duration-200 hover:border-white/15 hover:bg-white/15 hover:text-white active:scale-90 focus-visible:border-white/25"
+    "pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/68 text-zinc-100 outline-none transition duration-200 hover:border-white/15 hover:bg-white/15 hover:text-white active:scale-90 focus-visible:border-white/25"
 
 function PlayerGestures() {
     return (
@@ -56,7 +58,7 @@ function TimeControl() {
 
             <TimeSlider.Preview
                 offset={12}
-                className="cosmic-slider-preview z-50 flex overflow-hidden rounded-lg border border-white/10 bg-black/85 opacity-0 backdrop-blur-xl transition-opacity data-[visible]:opacity-100"
+                className="cosmic-slider-preview z-50 flex overflow-hidden rounded-lg border border-white/10 bg-black/92 opacity-0 transition-opacity data-[visible]:opacity-100"
             >
                 <TimeSlider.Value
                     type="pointer"
@@ -89,7 +91,7 @@ function PlayerControls() {
                 className="pointer-events-none flex flex-1 items-center justify-center"
                 style={{ pointerEvents: "none" }}
             >
-                <PlayButton className="cosmic-play-button pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/10 bg-black/50 text-white outline-none backdrop-blur-xl transition duration-200 hover:scale-105 hover:border-white/15 hover:bg-violet-950/70 active:scale-90 focus-visible:border-white/25">
+                <PlayButton className="cosmic-play-button pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/10 bg-black/68 text-white outline-none transition duration-200 hover:scale-105 hover:border-white/15 hover:bg-violet-950/80 active:scale-90 focus-visible:border-white/25">
                     <Play className="cosmic-play-icon ml-1 h-7 w-7 fill-current motion-safe:animate-[media-control-feedback_320ms_ease-out]" />
                     <Pause className="cosmic-pause-icon h-7 w-7 fill-current motion-safe:animate-[media-control-feedback_320ms_ease-out]" />
                 </PlayButton>
@@ -129,56 +131,62 @@ function PlayerControls() {
     )
 }
 
+const AMBIENCE_WIDTH = 24
+const AMBIENCE_HEIGHT = 14
+const AMBIENCE_SAMPLE_INTERVAL_MS = 500
+
 export function VideoPlayer({ media, title, onCanPlay, onPlaying, onWaiting, onError }: VideoPlayerProps) {
     const playbackRange = getPlaybackRange(media)
+    const videoSrc = useMemo(() => getPreferredVideoUrl(media), [media])
     const fitMode = media.fitMode ?? "cover"
     const label = media.alt || `${title || "Project"} preview video`
-    const ambienceRef = useRef<HTMLVideoElement>(null)
-    const ambienceTimeRef = useRef(playbackRange?.start ?? 0)
-    const isPlayingRef = useRef(false)
+    const containerRef = useRef<HTMLDivElement>(null)
+    const ambienceCanvasRef = useRef<HTMLCanvasElement>(null)
+    const lastSampleTimeRef = useRef(0)
 
-    const syncAmbience = (providerTime: number) => {
-        ambienceTimeRef.current = providerTime
+    const sampleAmbience = useCallback(
+        (force = false) => {
+            if (fitMode !== "contain") return
+            const canvas = ambienceCanvasRef.current
+            const container = containerRef.current
+            if (!canvas || !container) return
 
-        const ambience = ambienceRef.current
-        if (!ambience || ambience.readyState === 0 || Math.abs(ambience.currentTime - providerTime) < 0.25) return
+            const now = typeof performance !== "undefined" ? performance.now() : Date.now()
+            if (!force && (!isHardwareAccelerated() || now - lastSampleTimeRef.current < AMBIENCE_SAMPLE_INTERVAL_MS)) {
+                return
+            }
 
-        ambience.currentTime = providerTime
-    }
+            const video = container.querySelector<HTMLVideoElement>("[data-media-provider] video")
+            if (!video || video.readyState < 2) return
 
-    const playAmbience = () => {
-        isPlayingRef.current = true
-        syncAmbience(ambienceTimeRef.current)
-        void ambienceRef.current?.play().catch(() => undefined)
-    }
-
-    const pauseAmbience = () => {
-        isPlayingRef.current = false
-        ambienceRef.current?.pause()
-    }
+            try {
+                const ctx = canvas.getContext("2d")
+                if (!ctx) return
+                ctx.drawImage(video, 0, 0, AMBIENCE_WIDTH, AMBIENCE_HEIGHT)
+                lastSampleTimeRef.current = now
+            } catch {
+                // Ignore tainted canvas or transient frame errors.
+            }
+        },
+        [fitMode],
+    )
 
     return (
-        <div className="relative isolate h-full w-full overflow-hidden bg-black">
+        <div ref={containerRef} className="relative isolate h-full w-full overflow-hidden bg-black">
             {fitMode === "contain" && (
                 <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-                    <video
-                        ref={ambienceRef}
-                        src={media.url}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        tabIndex={-1}
-                        onLoadedMetadata={(event) => {
-                            event.currentTarget.currentTime = ambienceTimeRef.current
-                            if (isPlayingRef.current) void event.currentTarget.play().catch(() => undefined)
-                        }}
-                        className="h-full w-full scale-125 object-cover blur-2xl opacity-40 brightness-75"
+                    <canvas
+                        ref={ambienceCanvasRef}
+                        width={AMBIENCE_WIDTH}
+                        height={AMBIENCE_HEIGHT}
+                        data-ambience-canvas="true"
+                        className="h-full w-full scale-110 object-cover opacity-45 brightness-75"
                     />
                 </div>
             )}
 
             <MediaPlayer
-                src={media.url}
+                src={videoSrc}
                 title={title || media.alt}
                 ariaLabel={label}
                 playsInline
@@ -193,13 +201,19 @@ export function VideoPlayer({ media, title, onCanPlay, onPlaying, onWaiting, onE
                 data-source={media.url}
                 data-clip-start={playbackRange?.start}
                 data-clip-end={playbackRange?.end}
-                onCanPlay={onCanPlay}
-                onPlaying={onPlaying}
+                onCanPlay={() => {
+                    sampleAmbience(true)
+                    onCanPlay()
+                }}
+                onPlaying={() => {
+                    sampleAmbience(true)
+                    onPlaying()
+                }}
                 onWaiting={onWaiting}
                 onError={onError}
-                onPlay={playAmbience}
-                onPause={pauseAmbience}
-                onTimeUpdate={({ currentTime }) => syncAmbience((playbackRange?.start ?? 0) + currentTime)}
+                onSeeked={() => sampleAmbience(true)}
+                onPlay={() => sampleAmbience(true)}
+                onTimeUpdate={() => sampleAmbience(false)}
                 className="group/player relative z-0 h-full w-full overflow-hidden bg-transparent outline-none"
             >
                 <MediaProvider

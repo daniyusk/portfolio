@@ -246,7 +246,7 @@ export function MediaViewer({ media, className, aspectRatio = "aspect-video", ti
                         type="button"
                         onClick={handlePrev}
                         aria-label="Previous preview media"
-                        className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-white/10 bg-black/65 text-zinc-200 backdrop-blur-md opacity-100 sm:opacity-0 sm:group-hover/media:opacity-100 focus-visible:opacity-100 transition-all duration-200 hover:border-white/20 hover:bg-violet-600 hover:text-white active:scale-90"
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-white/10 bg-black/78 text-zinc-200 opacity-100 sm:opacity-0 sm:group-hover/media:opacity-100 focus-visible:opacity-100 transition-all duration-200 hover:border-white/20 hover:bg-violet-600 hover:text-white active:scale-90"
                     >
                         <ChevronLeft className="h-4.5 w-4.5 sm:h-4 sm:w-4" />
                     </button>
@@ -255,7 +255,7 @@ export function MediaViewer({ media, className, aspectRatio = "aspect-video", ti
                         type="button"
                         onClick={handleNext}
                         aria-label="Next preview media"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-white/10 bg-black/65 text-zinc-200 backdrop-blur-md opacity-100 sm:opacity-0 sm:group-hover/media:opacity-100 focus-visible:opacity-100 transition-all duration-200 hover:border-white/20 hover:bg-violet-600 hover:text-white active:scale-90"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-white/10 bg-black/78 text-zinc-200 opacity-100 sm:opacity-0 sm:group-hover/media:opacity-100 focus-visible:opacity-100 transition-all duration-200 hover:border-white/20 hover:bg-violet-600 hover:text-white active:scale-90"
                     >
                         <ChevronRight className="h-4.5 w-4.5 sm:h-4 sm:w-4" />
                     </button>

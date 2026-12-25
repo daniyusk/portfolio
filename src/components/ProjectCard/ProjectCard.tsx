@@ -39,15 +39,15 @@ export function ProjectCard({ project, onSelect, onNavigate, className }: Projec
             onKeyDown={handleKeyDown}
             aria-label={`View details for ${project.title}`}
             className={cn(
-                "group relative flex w-full cursor-pointer select-none flex-col overflow-hidden rounded-[20px] bg-zinc-950/70 text-left outline-none backdrop-blur-xl motion-safe:transition-all motion-safe:duration-300",
-                "motion-safe:hover:-translate-y-1 hover:bg-zinc-950/85",
+                "group relative flex w-full cursor-pointer select-none flex-col overflow-hidden rounded-[20px] bg-zinc-950/92 text-left outline-none motion-safe:transition-[transform,background-color] motion-safe:duration-300",
+                "motion-safe:hover:-translate-y-1 hover:bg-zinc-950",
                 className,
             )}
         >
             {/* Quiet ambient response */}
             <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-24 -left-24 h-48 w-48 rounded-full bg-violet-600/0 blur-3xl transition-colors duration-300 group-hover:bg-violet-600/10"
+                className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(124,58,237,0.16)_0%,transparent_70%)] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
             />
 
             <div className="relative z-10 flex flex-1 flex-col">

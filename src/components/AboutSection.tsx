@@ -18,7 +18,7 @@ export function AboutSection() {
         <section
             id="about"
             aria-labelledby="about-heading"
-            className="relative z-20 w-full bg-background px-5 py-24 sm:px-8 sm:py-32 lg:px-12"
+            className="relative z-20 w-full bg-background px-5 py-24 sm:px-8 sm:py-32 lg:px-12 [contain:layout_style]"
         >
             <div
                 aria-hidden="true"

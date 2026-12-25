@@ -60,7 +60,7 @@ export function Projects() {
                 <div className="mb-16 flex items-center justify-between sm:mb-24" data-page-reveal>
                     <Link
                         to="/"
-                        className="group inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-white/10 bg-zinc-950/45 px-4 py-2 text-xs font-semibold text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-md transition-all duration-200 hover:border-violet-300/30 hover:bg-violet-950/30 hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300"
+                        className="group inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-white/10 bg-zinc-950/78 px-4 py-2 text-xs font-semibold text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-[border-color,background-color,color,transform] duration-200 hover:border-violet-300/30 hover:bg-violet-950/45 hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300"
                     >
                         <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
                         <span>Back to Home</span>

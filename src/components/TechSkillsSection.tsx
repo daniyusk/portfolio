@@ -55,7 +55,7 @@ export function TechSkillsSection() {
         <section
             id="skills"
             aria-labelledby="skills-heading"
-            className="relative z-20 w-full bg-background px-5 py-24 sm:px-8 sm:py-32 lg:px-12"
+            className="relative z-20 w-full bg-background px-5 py-24 sm:px-8 sm:py-32 lg:px-12 [contain:layout_style]"
         >
             <div ref={containerRef} className="mx-auto max-w-7xl">
                 <header data-skills-reveal className="mb-10 border-b border-white/10 pb-8 sm:mb-12">

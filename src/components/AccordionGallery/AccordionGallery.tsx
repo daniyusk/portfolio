@@ -204,6 +204,9 @@ export function AccordionGallery({
         ],
     )
 
+    const applyLayoutRef = useRef(applyLayout)
+    applyLayoutRef.current = applyLayout
+
     useEffect(() => {
         const el = rootRef.current
         if (!el) return
@@ -215,14 +218,14 @@ export function AccordionGallery({
             const size = Math.max(200, usable * Math.min(Math.max(expandRatio, 0.25), 0.85) * 1.25)
             mediaSizeRef.current = size
             el.style.setProperty("--ag-media-size", `${size}px`)
-            applyLayout(!firstRunRef.current)
+            applyLayoutRef.current(false)
         }
 
         measure()
         const ro = new ResizeObserver(measure)
         ro.observe(el)
         return () => ro.disconnect()
-    }, [applyLayout, gap, count, expandRatio])
+    }, [gap, count, expandRatio])
 
     useEffect(() => {
         applyLayout(!firstRunRef.current)

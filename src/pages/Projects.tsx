@@ -1,13 +1,16 @@
 import gsap from "gsap"
 import { ArrowLeft } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { ContactSection } from "@/components/ContactSection"
 import { Dither } from "@/components/Dither"
 import { ProjectCarousel } from "@/components/ProjectCarousel"
-import { ProjectModal } from "@/components/ProjectModal"
 import { getAllProjects } from "@/data/projects"
 import type { Project } from "@/types/project"
+
+const ProjectModal = lazy(() =>
+    import("@/components/ProjectModal").then((module) => ({ default: module.ProjectModal })),
+)
 
 export function Projects() {
     const pageRef = useRef<HTMLElement>(null)
@@ -110,11 +113,11 @@ export function Projects() {
             <ContactSection />
 
             {/* Project Details Modal */}
-            <ProjectModal
-                project={selectedProject}
-                isOpen={Boolean(selectedProject)}
-                onClose={() => setSelectedProject(null)}
-            />
+            {selectedProject && (
+                <Suspense fallback={null}>
+                    <ProjectModal project={selectedProject} isOpen={true} onClose={() => setSelectedProject(null)} />
+                </Suspense>
+            )}
         </main>
     )
 }

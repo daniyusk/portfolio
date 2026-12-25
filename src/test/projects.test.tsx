@@ -655,7 +655,7 @@ describe("FeaturedProjectsSection Component", () => {
         expect(links[0]).toHaveAttribute("href", "/projects")
     })
 
-    it("renders accordion gallery and opens project modal on click", () => {
+    it("renders accordion gallery and opens project modal on click", async () => {
         render(
             <MemoryRouter>
                 <FeaturedProjectsSection />
@@ -667,10 +667,10 @@ describe("FeaturedProjectsSection Component", () => {
         fireEvent.click(projectPanel)
 
         // Modal should now be open
-        expect(screen.getByRole("dialog")).toBeInTheDocument()
+        expect(await screen.findByRole("dialog")).toBeInTheDocument()
     })
 
-    it("requires two touches to open the selected accordion project", () => {
+    it("requires two touches to open the selected accordion project", async () => {
         render(
             <MemoryRouter>
                 <FeaturedProjectsSection />
@@ -686,7 +686,7 @@ describe("FeaturedProjectsSection Component", () => {
 
         fireEvent.pointerDown(projectPanel, { pointerType: "touch" })
         fireEvent.click(projectPanel)
-        expect(screen.getByRole("dialog")).toBeInTheDocument()
+        expect(await screen.findByRole("dialog")).toBeInTheDocument()
     })
 })
 
@@ -720,7 +720,7 @@ describe("Projects Page Component", () => {
         expect(nextCard).toHaveFocus()
     })
 
-    it("opens ProjectModal when clicking on a project card in the grid", () => {
+    it("opens ProjectModal when clicking on a project card in the grid", async () => {
         render(
             <MemoryRouter>
                 <Projects />
@@ -730,7 +730,7 @@ describe("Projects Page Component", () => {
         const firstCard = screen.getByRole("button", { name: /view details for steal a garden/i })
         fireEvent.click(firstCard)
 
-        const dialog = screen.getByRole("dialog")
+        const dialog = await screen.findByRole("dialog")
         expect(dialog).toBeInTheDocument()
         expect(within(dialog).getByText(getProjectById("steal-a-garden")?.shortDescription ?? "")).toBeInTheDocument()
     })

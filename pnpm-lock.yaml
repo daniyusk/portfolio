@@ -29,9 +29,6 @@ importers:
       lucide-react:
         specifier: ^1.17.0
         version: 1.28.0(react@19.2.8)
-      ogl:
-        specifier: ^1.0.11
-        version: 1.0.11
       pixelarticons:
         specifier: ^2.4.1
         version: 2.4.1(react@19.2.8)
@@ -1134,9 +1131,6 @@ packages:
   obug@2.1.4:
     resolution: {integrity: sha512-4a+OsYv9UktOJKE+l1A4OufDgdRF9PifWj+tJnHURo/P+WOxpG4GzUFL9qCalmWauao6ogiG+QvnCovwPoyAWA==}
     engines: {node: '>=12.20.0'}
-
-  ogl@1.0.11:
-    resolution: {integrity: sha512-kUpC154AFfxi16pmZUK4jk3J+8zxwTWGPo03EoYA8QPbzikHoaC82n6pNTbd+oEaJonaE8aPWBlX7ad9zrqLsA==}
 
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
@@ -2333,8 +2327,6 @@ snapshots:
   node-releases@2.0.51: {}
 
   obug@2.1.4: {}
-
-  ogl@1.0.11: {}
 
   parent-module@1.0.1:
     dependencies:

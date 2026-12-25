@@ -3,8 +3,12 @@ import { Github } from "pixelarticons/react/Github"
 import { Linkedin } from "pixelarticons/react/Linkedin"
 import { Mail } from "pixelarticons/react/Mail"
 import type { CSSProperties } from "react"
-import { useMemo } from "react"
+import { useMemo, useRef, useState } from "react"
+import { useDocumentVisibility } from "@/hooks/useDocumentVisibility"
+import { useInViewport } from "@/hooks/useInViewport"
+import { useMediaPreferences } from "@/hooks/useMediaPreferences"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
+import { getGraphicsTier } from "@/utils/graphicsCapability"
 
 interface SocialContact {
     name: string
@@ -49,9 +53,14 @@ const CONTACTS: SocialContact[] = [
     },
 ]
 
-function SubtleStars() {
+interface SubtleStarsProps {
+    animate: boolean
+    starCount: number
+}
+
+function SubtleStars({ animate, starCount }: SubtleStarsProps) {
     const stars = useMemo(() => {
-        return Array.from({ length: 72 }, (_, i) => {
+        return Array.from({ length: starCount }, (_, i) => {
             const x = Math.abs(Math.sin(i * 127.1 + 13.7) * 100)
             const y = Math.abs(Math.cos(i * 311.7 + 71.9) * 100)
             const size = i % 10 === 0 ? 2.5 : i % 3 === 0 ? 1.5 : 1
@@ -72,10 +81,14 @@ function SubtleStars() {
                 isViolet: i % 7 === 0,
             }
         })
-    }, [])
+    }, [starCount])
 
     return (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div
+            aria-hidden="true"
+            data-stars-active={String(animate)}
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
             {stars.map((star) => (
                 <span
                     key={star.id}
@@ -89,6 +102,7 @@ function SubtleStars() {
                             "--min-op": star.minOp,
                             "--max-op": star.maxOp,
                             animation: `star-twinkle ${star.duration.toFixed(2)}s ease-in-out ${star.delay.toFixed(2)}s infinite`,
+                            animationPlayState: animate ? "running" : "paused",
                         } as CSSProperties
                     }
                 />
@@ -98,6 +112,13 @@ function SubtleStars() {
 }
 
 export function ContactSection() {
+    const sectionRef = useRef<HTMLElement>(null)
+    const isInViewport = useInViewport(sectionRef, { rootMargin: "150px", initialInView: false })
+    const isPageVisible = useDocumentVisibility()
+    const { prefersReducedMotion } = useMediaPreferences()
+    const [starCount] = useState(() => (getGraphicsTier() === "software" ? 36 : 72))
+    const shouldAnimateStars = isInViewport && isPageVisible && !prefersReducedMotion
+
     const contentRef = useScrollReveal<HTMLDivElement>({
         selector: "[data-contact-element]",
         y: 44,
@@ -109,9 +130,10 @@ export function ContactSection() {
 
     return (
         <section
+            ref={sectionRef}
             id="contact"
             aria-labelledby="contact-heading"
-            className="relative z-20 flex min-h-screen h-screen w-full flex-col items-center justify-center overflow-hidden bg-background px-4 sm:px-6"
+            className="relative z-20 flex min-h-screen h-screen w-full flex-col items-center justify-center overflow-hidden bg-background px-4 sm:px-6 [contain:layout_style]"
         >
             {/* Full-width top gradient fade covering 100% of the screen width */}
             <div
@@ -120,7 +142,7 @@ export function ContactSection() {
             />
 
             {/* Asymmetrical Starfield confined exclusively to this container */}
-            <SubtleStars />
+            <SubtleStars animate={shouldAnimateStars} starCount={starCount} />
 
             {/* Soft cosmic glow */}
             <div
@@ -161,7 +183,7 @@ export function ContactSection() {
                                     role="tooltip"
                                     className="pointer-events-none absolute top-full left-1/2 mt-3 -translate-x-1/2 opacity-0 scale-95 transition-all duration-200 ease-out group-hover:opacity-100 group-hover:scale-100 group-focus-visible:opacity-100 group-focus-visible:scale-100 z-30 whitespace-nowrap"
                                 >
-                                    <div className="rounded-xl bg-zinc-900/95 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.8)] backdrop-blur-md text-center">
+                                    <div className="rounded-xl bg-zinc-900/98 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.8)] text-center">
                                         <p className="text-xs font-semibold text-white tracking-normal">{item.name}</p>
                                         <p className="text-[0.72rem] font-medium font-jetbrains text-zinc-400 leading-tight">
                                             {item.handle}

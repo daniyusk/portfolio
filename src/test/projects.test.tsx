@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AccordionGallery } from "@/components/AccordionGallery"
 import { MediaViewer } from "@/components/MediaViewer"
 import { ProjectCard } from "@/components/ProjectCard"
@@ -16,6 +16,33 @@ import { getVideoSources } from "@/utils/projectMedia"
 vi.mock("@/components/Dither", () => ({
     Dither: () => <div data-testid="dither-mock" />,
 }))
+
+// Cancel pending rAF callbacks scheduled by unmounted Vidstack SliderPreview instances
+// to prevent jsdom from executing `#updatePlacement` after `TimeSliderInstance` is disposed.
+const pendingRafIds = new Set<number>()
+const nativeRaf = window.requestAnimationFrame.bind(window)
+const nativeCancelRaf = window.cancelAnimationFrame.bind(window)
+
+beforeEach(() => {
+    pendingRafIds.clear()
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback: FrameRequestCallback) => {
+        const id = nativeRaf((time) => {
+            pendingRafIds.delete(id)
+            callback(time)
+        })
+        pendingRafIds.add(id)
+        return id
+    })
+})
+
+afterEach(() => {
+    cleanup()
+    for (const id of pendingRafIds) {
+        nativeCancelRaf(id)
+    }
+    pendingRafIds.clear()
+    vi.restoreAllMocks()
+})
 
 const mockSingleProject: Project = {
     id: "test-proj",

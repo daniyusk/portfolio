@@ -16,6 +16,29 @@ export default defineConfig({
 
     plugins: [react(), svgr(), tailwindcss()],
 
+    build: {
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: "react-vendor",
+                            test: /node_modules[\\/](react|react-dom|react-router|react-router-dom)[\\/]/,
+                        },
+                        {
+                            name: "gsap-vendor",
+                            test: /node_modules[\\/]gsap[\\/]/,
+                        },
+                        {
+                            name: "vidstack-vendor",
+                            test: /node_modules[\\/]@vidstack[\\/]/,
+                        },
+                    ],
+                },
+            },
+        },
+    },
+
     test: {
         globals: true,
         environment: "jsdom",

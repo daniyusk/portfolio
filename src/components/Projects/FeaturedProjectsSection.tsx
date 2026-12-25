@@ -1,11 +1,14 @@
 import { ArrowUpRight } from "lucide-react"
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { AccordionGallery } from "@/components/AccordionGallery"
 import { ButtonLink } from "@/components/Buttons"
-import { ProjectModal } from "@/components/ProjectModal"
 import { getFeaturedProjects } from "@/data/projects"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
 import type { Project } from "@/types/project"
+
+const ProjectModal = lazy(() =>
+    import("@/components/ProjectModal").then((module) => ({ default: module.ProjectModal })),
+)
 
 export function FeaturedProjectsSection() {
     const headerRef = useScrollReveal<HTMLDivElement>({
@@ -97,11 +100,11 @@ export function FeaturedProjectsSection() {
             </div>
 
             {/* Project Details Modal */}
-            <ProjectModal
-                project={selectedProject}
-                isOpen={Boolean(selectedProject)}
-                onClose={() => setSelectedProject(null)}
-            />
+            {selectedProject && (
+                <Suspense fallback={null}>
+                    <ProjectModal project={selectedProject} isOpen={true} onClose={() => setSelectedProject(null)} />
+                </Suspense>
+            )}
         </section>
     )
 }

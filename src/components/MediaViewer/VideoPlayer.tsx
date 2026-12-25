@@ -12,8 +12,9 @@ import {
     VolumeSlider,
 } from "@vidstack/react"
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react"
-import { useRef } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import { cn } from "@/styles/utils"
+import { isHardwareAccelerated } from "@/utils/graphicsCapability"
 import { getPlaybackRange, type ProjectVideoMedia } from "@/utils/projectMedia"
 
 interface VideoPlayerProps {
@@ -129,50 +130,59 @@ function PlayerControls() {
     )
 }
 
+const AMBIENCE_WIDTH = 24
+const AMBIENCE_HEIGHT = 14
+const AMBIENCE_SAMPLE_INTERVAL_MS = 500
+
 export function VideoPlayer({ media, title, onCanPlay, onPlaying, onWaiting, onError }: VideoPlayerProps) {
     const playbackRange = getPlaybackRange(media)
     const fitMode = media.fitMode ?? "cover"
     const label = media.alt || `${title || "Project"} preview video`
-    const ambienceRef = useRef<HTMLVideoElement>(null)
-    const ambienceTimeRef = useRef(playbackRange?.start ?? 0)
-    const isPlayingRef = useRef(false)
+    const containerRef = useRef<HTMLDivElement>(null)
+    const ambienceCanvasRef = useRef<HTMLCanvasElement>(null)
+    const lastSampleTimeRef = useRef(0)
 
-    const syncAmbience = (providerTime: number) => {
-        ambienceTimeRef.current = providerTime
+    const sampleAmbience = useCallback(
+        (force = false) => {
+            if (fitMode !== "contain") return
+            const canvas = ambienceCanvasRef.current
+            const container = containerRef.current
+            if (!canvas || !container) return
 
-        const ambience = ambienceRef.current
-        if (!ambience || ambience.readyState === 0 || Math.abs(ambience.currentTime - providerTime) < 0.25) return
+            const now = typeof performance !== "undefined" ? performance.now() : Date.now()
+            if (!force && (!isHardwareAccelerated() || now - lastSampleTimeRef.current < AMBIENCE_SAMPLE_INTERVAL_MS)) {
+                return
+            }
 
-        ambience.currentTime = providerTime
-    }
+            const video = container.querySelector<HTMLVideoElement>("[data-media-provider] video")
+            if (!video || video.readyState < 2) return
 
-    const playAmbience = () => {
-        isPlayingRef.current = true
-        syncAmbience(ambienceTimeRef.current)
-        void ambienceRef.current?.play().catch(() => undefined)
-    }
+            try {
+                const ctx = canvas.getContext("2d")
+                if (!ctx) return
+                ctx.drawImage(video, 0, 0, AMBIENCE_WIDTH, AMBIENCE_HEIGHT)
+                lastSampleTimeRef.current = now
+            } catch {
+                // Ignore tainted canvas or transient frame errors.
+            }
+        },
+        [fitMode],
+    )
 
-    const pauseAmbience = () => {
-        isPlayingRef.current = false
-        ambienceRef.current?.pause()
-    }
+    useEffect(() => {
+        lastSampleTimeRef.current = 0
+    }, [media.url])
 
     return (
-        <div className="relative isolate h-full w-full overflow-hidden bg-black">
+        <div ref={containerRef} className="relative isolate h-full w-full overflow-hidden bg-black">
             {fitMode === "contain" && (
                 <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-                    <video
-                        ref={ambienceRef}
-                        src={media.url}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        tabIndex={-1}
-                        onLoadedMetadata={(event) => {
-                            event.currentTarget.currentTime = ambienceTimeRef.current
-                            if (isPlayingRef.current) void event.currentTarget.play().catch(() => undefined)
-                        }}
-                        className="h-full w-full scale-125 object-cover blur-2xl opacity-40 brightness-75"
+                    <canvas
+                        ref={ambienceCanvasRef}
+                        width={AMBIENCE_WIDTH}
+                        height={AMBIENCE_HEIGHT}
+                        data-ambience-canvas="true"
+                        className="h-full w-full scale-110 object-cover opacity-45 brightness-75"
                     />
                 </div>
             )}
@@ -193,13 +203,19 @@ export function VideoPlayer({ media, title, onCanPlay, onPlaying, onWaiting, onE
                 data-source={media.url}
                 data-clip-start={playbackRange?.start}
                 data-clip-end={playbackRange?.end}
-                onCanPlay={onCanPlay}
-                onPlaying={onPlaying}
+                onCanPlay={() => {
+                    sampleAmbience(true)
+                    onCanPlay()
+                }}
+                onPlaying={() => {
+                    sampleAmbience(true)
+                    onPlaying()
+                }}
                 onWaiting={onWaiting}
                 onError={onError}
-                onPlay={playAmbience}
-                onPause={pauseAmbience}
-                onTimeUpdate={({ currentTime }) => syncAmbience((playbackRange?.start ?? 0) + currentTime)}
+                onSeeked={() => sampleAmbience(true)}
+                onPlay={() => sampleAmbience(true)}
+                onTimeUpdate={() => sampleAmbience(false)}
                 className="group/player relative z-0 h-full w-full overflow-hidden bg-transparent outline-none"
             >
                 <MediaProvider

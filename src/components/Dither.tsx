@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react"
+import { useDocumentVisibility } from "@/hooks/useDocumentVisibility"
+import { useMediaPreferences } from "@/hooks/useMediaPreferences"
+import { getGraphicsTier } from "@/utils/graphicsCapability"
 
 const VERTEX_SHADER = `
 attribute vec2 aPosition;
@@ -93,6 +96,11 @@ const MAX_RENDER_HEIGHT = 540
 const DEFAULT_MOUSE_UV: [number, number] = [0.72, 0.4]
 const FULLSCREEN_TRIANGLE = new Float32Array([-1, -1, 3, -1, -1, 3])
 const WEBGL_CONTEXT_IDS = ["webgl2", "webgl", "experimental-webgl"] as const
+const TARGET_FRAME_INTERVAL_MS = 1000 / 30
+const SLOW_FRAME_THRESHOLD_MS = 65
+const MAX_WATCHDOG_FRAME_GAP_MS = 500
+const MAX_CONSECUTIVE_SLOW_FRAMES = 6
+const WATCHDOG_WARMUP_DRAWS = 2
 
 interface NativeDitherRenderer {
     resize: (width: number, height: number) => void
@@ -228,13 +236,53 @@ function createNativeDitherRenderer(
     return { resize, render, dispose }
 }
 
+/**
+ * In software-rendered browsers (hardware acceleration disabled), renders a single
+ * crisp dither frame via a short-lived WebGL context, copies it to a 2D bitmap canvas,
+ * and immediately releases the WebGL context so idle CPU usage stays at zero.
+ */
+function renderSoftwareSnapshotTo2D(
+    targetCanvas: HTMLCanvasElement,
+    cssWidth: number,
+    cssHeight: number,
+    waveColor: [number, number, number],
+): boolean {
+    const ctx2d = targetCanvas.getContext("2d")
+    if (!ctx2d) return false
+
+    const offscreen = document.createElement("canvas")
+    const tempRenderer = createNativeDitherRenderer(offscreen, true)
+    if (!tempRenderer) return false
+
+    try {
+        tempRenderer.resize(cssWidth, cssHeight)
+        tempRenderer.render(0, DEFAULT_MOUSE_UV[0], DEFAULT_MOUSE_UV[1], waveColor)
+        if (targetCanvas.width !== offscreen.width || targetCanvas.height !== offscreen.height) {
+            targetCanvas.width = offscreen.width
+            targetCanvas.height = offscreen.height
+        }
+        ctx2d.drawImage(offscreen, 0, 0)
+        return true
+    } catch {
+        return false
+    } finally {
+        tempRenderer.dispose()
+    }
+}
+
 export interface DitherProps {
     waveColor?: [number, number, number]
     className?: string
     disableAnimation?: boolean
+    active?: boolean
 }
 
-export function Dither({ waveColor = [0.48, 0.23, 0.93], className = "", disableAnimation = false }: DitherProps) {
+export function Dither({
+    waveColor = [0.48, 0.23, 0.93],
+    className = "",
+    disableAnimation = false,
+    active = true,
+}: DitherProps) {
     const containerRef = useRef<HTMLDivElement>(null)
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const rendererRef = useRef<NativeDitherRenderer | null>(null)
@@ -243,25 +291,26 @@ export function Dither({ waveColor = [0.48, 0.23, 0.93], className = "", disable
     const targetMouseRef = useRef({ x: DEFAULT_MOUSE_UV[0], y: DEFAULT_MOUSE_UV[1] })
     const currentMouseRef = useRef({ x: DEFAULT_MOUSE_UV[0], y: DEFAULT_MOUSE_UV[1] })
     const contextLostRef = useRef(false)
+    const softwareBlitActiveRef = useRef(false)
 
     waveColorRef.current = waveColor
 
-    const [isPageVisible, setIsPageVisible] = useState(() =>
-        typeof document !== "undefined" ? !document.hidden : true,
-    )
-    const [useFallback, setUseFallback] = useState(false)
+    const [graphicsTier] = useState(() => getGraphicsTier())
+    const isPageVisible = useDocumentVisibility()
+    const { prefersReducedMotion, canHoverFinePointer } = useMediaPreferences()
+    const [useFallback, setUseFallback] = useState(() => graphicsTier === "none")
+    const [isFrozenByWatchdog, setIsFrozenByWatchdog] = useState(false)
+
+    const isSoftwareTier = graphicsTier === "software"
+    const isStaticMode = disableAnimation || prefersReducedMotion || isSoftwareTier || isFrozenByWatchdog
+    const shouldAnimate = !isStaticMode && active && isPageVisible && !useFallback && graphicsTier === "hardware"
 
     useEffect(() => {
-        const handleVisibilityChange = () => {
-            setIsPageVisible(!document.hidden)
+        if (graphicsTier === "none") {
+            setUseFallback(true)
+            return
         }
-        document.addEventListener("visibilitychange", handleVisibilityChange)
-        return () => document.removeEventListener("visibilitychange", handleVisibilityChange)
-    }, [])
 
-    const shouldAnimate = !disableAnimation && isPageVisible
-
-    useEffect(() => {
         const container = containerRef.current
         const canvas = canvasRef.current
         if (!container || !canvas) return
@@ -275,9 +324,16 @@ export function Dither({ waveColor = [0.48, 0.23, 0.93], className = "", disable
         }
 
         const syncSizeAndDraw = () => {
+            const { width, height } = getContainerSize()
+
+            if (softwareBlitActiveRef.current) {
+                const ok = renderSoftwareSnapshotTo2D(canvas, width, height, waveColorRef.current)
+                if (!ok) setUseFallback(true)
+                return
+            }
+
             const activeRenderer = rendererRef.current
             if (!activeRenderer || contextLostRef.current) return
-            const { width, height } = getContainerSize()
             activeRenderer.resize(width, height)
             activeRenderer.render(
                 elapsedSecRef.current,
@@ -289,7 +345,20 @@ export function Dither({ waveColor = [0.48, 0.23, 0.93], className = "", disable
 
         const initRenderer = () => {
             rendererRef.current?.dispose()
-            const nextRenderer = createNativeDitherRenderer(canvas, disableAnimation)
+            rendererRef.current = null
+            softwareBlitActiveRef.current = false
+
+            if (isSoftwareTier) {
+                const { width, height } = getContainerSize()
+                if (renderSoftwareSnapshotTo2D(canvas, width, height, waveColorRef.current)) {
+                    softwareBlitActiveRef.current = true
+                    contextLostRef.current = false
+                    setUseFallback(false)
+                    return
+                }
+            }
+
+            const nextRenderer = createNativeDitherRenderer(canvas, isStaticMode)
             rendererRef.current = nextRenderer
             if (!nextRenderer) {
                 setUseFallback(true)
@@ -324,17 +393,34 @@ export function Dither({ waveColor = [0.48, 0.23, 0.93], className = "", disable
             canvas.removeEventListener("webglcontextrestored", handleContextRestored)
             rendererRef.current?.dispose()
             rendererRef.current = null
+            softwareBlitActiveRef.current = false
         }
-    }, [disableAnimation])
+    }, [graphicsTier, isSoftwareTier, isStaticMode])
 
     useEffect(() => {
+        if (useFallback) return
+
+        if (softwareBlitActiveRef.current) {
+            const container = containerRef.current
+            const canvas = canvasRef.current
+            if (!container || !canvas) return
+            const rect = container.getBoundingClientRect()
+            renderSoftwareSnapshotTo2D(
+                canvas,
+                rect.width || window.innerWidth || 1280,
+                rect.height || window.innerHeight || 720,
+                waveColor,
+            )
+            return
+        }
+
         const activeRenderer = rendererRef.current
         if (!activeRenderer || contextLostRef.current) return
         activeRenderer.render(elapsedSecRef.current, currentMouseRef.current.x, currentMouseRef.current.y, waveColor)
-    }, [waveColor])
+    }, [waveColor, useFallback])
 
     useEffect(() => {
-        if (!shouldAnimate || useFallback) return
+        if (!shouldAnimate) return
 
         const handlePointerMove = (event: PointerEvent) => {
             const width = window.innerWidth || 1
@@ -343,10 +429,15 @@ export function Dither({ waveColor = [0.48, 0.23, 0.93], className = "", disable
             targetMouseRef.current.y = Math.min(1, Math.max(0, event.clientY / height))
         }
 
-        window.addEventListener("pointermove", handlePointerMove, { passive: true })
+        if (canHoverFinePointer) {
+            window.addEventListener("pointermove", handlePointerMove, { passive: true })
+        }
 
         let rafId: number | null = null
-        let lastFrameTime = performance.now()
+        let lastDrawTime = performance.now()
+        let lastRafTime = lastDrawTime
+        let drawCount = 0
+        let consecutiveSlowFrames = 0
 
         const tick = (now: number) => {
             const activeRenderer = rendererRef.current
@@ -355,38 +446,68 @@ export function Dither({ waveColor = [0.48, 0.23, 0.93], className = "", disable
                 return
             }
 
-            const delta = Math.min((now - lastFrameTime) / 1000, 0.1)
-            lastFrameTime = now
-            elapsedSecRef.current += delta
+            const rafGap = now - lastRafTime
+            lastRafTime = now
 
-            const lerpFactor = Math.min(1, delta * 4)
-            currentMouseRef.current.x += (targetMouseRef.current.x - currentMouseRef.current.x) * lerpFactor
-            currentMouseRef.current.y += (targetMouseRef.current.y - currentMouseRef.current.y) * lerpFactor
+            const elapsedSinceDraw = now - lastDrawTime
+            if (elapsedSinceDraw >= TARGET_FRAME_INTERVAL_MS) {
+                const delta = Math.min(elapsedSinceDraw / 1000, 0.1)
+                lastDrawTime = now
+                elapsedSecRef.current += delta
 
-            activeRenderer.render(
-                elapsedSecRef.current,
-                currentMouseRef.current.x,
-                currentMouseRef.current.y,
-                waveColorRef.current,
-            )
+                const lerpFactor = Math.min(1, delta * 4)
+                currentMouseRef.current.x += (targetMouseRef.current.x - currentMouseRef.current.x) * lerpFactor
+                currentMouseRef.current.y += (targetMouseRef.current.y - currentMouseRef.current.y) * lerpFactor
+
+                const renderStart = performance.now()
+                activeRenderer.render(
+                    elapsedSecRef.current,
+                    currentMouseRef.current.x,
+                    currentMouseRef.current.y,
+                    waveColorRef.current,
+                )
+                const renderDuration = performance.now() - renderStart
+                drawCount += 1
+
+                if (drawCount > WATCHDOG_WARMUP_DRAWS) {
+                    const isSlow =
+                        renderDuration > SLOW_FRAME_THRESHOLD_MS ||
+                        (rafGap > SLOW_FRAME_THRESHOLD_MS && rafGap < MAX_WATCHDOG_FRAME_GAP_MS)
+                    if (isSlow) {
+                        consecutiveSlowFrames += 1
+                        if (consecutiveSlowFrames >= MAX_CONSECUTIVE_SLOW_FRAMES) {
+                            setIsFrozenByWatchdog(true)
+                            rafId = null
+                            return
+                        }
+                    } else {
+                        consecutiveSlowFrames = 0
+                    }
+                }
+            }
+
             rafId = requestAnimationFrame(tick)
         }
 
         rafId = requestAnimationFrame(tick)
 
         return () => {
-            window.removeEventListener("pointermove", handlePointerMove)
+            if (canHoverFinePointer) {
+                window.removeEventListener("pointermove", handlePointerMove)
+            }
             if (rafId !== null) cancelAnimationFrame(rafId)
         }
-    }, [shouldAnimate, useFallback])
+    }, [shouldAnimate, canHoverFinePointer])
 
     const [r, g, b] = waveColor
     const fallbackRgb = `${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}`
+    const renderMode = useFallback ? "fallback" : shouldAnimate ? "animated" : "static"
 
     return (
         <div
             ref={containerRef}
             aria-hidden="true"
+            data-dither-mode={renderMode}
             className={`pointer-events-none fixed inset-0 z-0 opacity-80 ${className}`}
         >
             {useFallback && (
@@ -398,10 +519,12 @@ export function Dither({ waveColor = [0.48, 0.23, 0.93], className = "", disable
                     }}
                 />
             )}
-            <canvas
-                ref={canvasRef}
-                className={useFallback ? "hidden" : "block h-full w-full [image-rendering:pixelated]"}
-            />
+            {graphicsTier !== "none" && (
+                <canvas
+                    ref={canvasRef}
+                    className={useFallback ? "hidden" : "block h-full w-full [image-rendering:pixelated]"}
+                />
+            )}
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_42%,transparent_0%,rgba(10,10,15,0.18)_32%,rgba(10,10,15,0.88)_82%)]" />
         </div>
     )

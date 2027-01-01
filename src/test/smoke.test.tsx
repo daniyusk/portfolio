@@ -64,6 +64,7 @@ describe("Smoke Tests - Core Components", () => {
             "https://discord.com/users/670030102490382346",
         )
         expect(screen.getByRole("link", { name: /email/i })).toHaveAttribute("href", "mailto:daniyusk.dev@gmail.com")
+        expect(screen.getByText(/© 2026 daniel senzaki · daniyusk/i)).toBeInTheDocument()
     })
 
     it("renders AboutSection with education and olympiad awards", () => {

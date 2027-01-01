@@ -133,7 +133,7 @@ export function ContactSection() {
             ref={sectionRef}
             id="contact"
             aria-labelledby="contact-heading"
-            className="relative z-20 flex min-h-screen h-screen w-full flex-col items-center justify-center overflow-hidden bg-background px-4 sm:px-6 [contain:layout_style]"
+            className="relative z-20 flex min-h-screen w-full flex-col items-center overflow-hidden bg-background px-4 sm:px-6 [contain:layout_style]"
         >
             {/* Full-width top gradient fade covering 100% of the screen width */}
             <div
@@ -153,7 +153,7 @@ export function ContactSection() {
             {/* Centered content */}
             <div
                 ref={contentRef}
-                className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center justify-center text-center"
+                className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center py-20 text-center"
             >
                 <h2
                     id="contact-heading"
@@ -195,6 +195,10 @@ export function ContactSection() {
                     })}
                 </div>
             </div>
+
+            <footer className="relative z-10 w-full pb-6 text-center">
+                <p className="text-xs text-zinc-400/80">© 2026 Daniel Senzaki · Daniyusk</p>
+            </footer>
         </section>
     )
 }

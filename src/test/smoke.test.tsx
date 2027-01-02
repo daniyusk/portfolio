@@ -74,14 +74,20 @@ describe("Smoke Tests - Core Components", () => {
             </MemoryRouter>,
         )
 
-        expect(screen.getByRole("heading", { name: /^daniel senzaki$/i })).toBeInTheDocument()
-        expect(screen.getAllByText(/cotuca \(unicamp\)/i).length).toBeGreaterThan(0)
-        expect(screen.getByText(/former student · 2025–2026/i)).toBeInTheDocument()
-        expect(screen.getByText(/bronze · 17th and 19th editions/i)).toBeInTheDocument()
-        expect(screen.getByText(/honorable mention · 18th edition/i)).toBeInTheDocument()
-        expect(screen.getByText(/state silver medal · 2024/i)).toBeInTheDocument()
+        const aboutHeading = screen.getByRole("heading", { name: /^daniel senzaki$/i })
+        expect(aboutHeading).toBeInTheDocument()
+        const aboutSection = aboutHeading.closest("section") as HTMLElement
+        const about = within(aboutSection)
 
-        const proofLinks = screen.getAllByRole("link", {
+        expect(about.getAllByText(/cotuca \(unicamp\)/i).length).toBeGreaterThan(0)
+        expect(about.getByText(/former student · 2025–2026/i)).toBeInTheDocument()
+        expect(about.getByText(/bronze · 17th and 19th editions/i)).toBeInTheDocument()
+        expect(about.getByText(/honorable mention · 18th edition/i)).toBeInTheDocument()
+        expect(about.getByText(/state silver medal · 2024/i)).toBeInTheDocument()
+        expect(about.queryByText(/project: far/i)).not.toBeInTheDocument()
+        expect(about.queryByText(/steal a garden/i)).not.toBeInTheDocument()
+
+        const proofLinks = about.getAllByRole("link", {
             name: /official results.*opens in a new tab/i,
         })
         expect(proofLinks).toHaveLength(4)

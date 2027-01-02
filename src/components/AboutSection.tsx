@@ -47,32 +47,9 @@ export function AboutSection() {
                                 discipline of competitive mathematics to complex software problems.
                             </p>
                             <p>
-                                My recent work includes the crafting architecture and reactive UI for{" "}
-                                <span className="font-semibold text-white">Project: FAR</span>, plus a combat-system
-                                refactor for <span className="font-semibold text-white">Steal a Garden</span>.
+                                My work focuses on modular gameplay architectures, reactive interface systems, and
+                                structured refactoring where clarity and responsiveness matter.
                             </p>
-                        </div>
-
-                        <div className="mt-10 max-w-3xl border-t border-white/10 pt-7">
-                            <h3 className="text-base font-bold tracking-tight text-white">Selected work</h3>
-                            <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-                                <div className="min-w-0">
-                                    <dt className="font-jetbrains text-sm font-semibold text-violet-200">
-                                        Project: FAR
-                                    </dt>
-                                    <dd className="mt-1.5 text-sm leading-6 text-zinc-300">
-                                        Crafting architecture, reactive menus, and localized interface states.
-                                    </dd>
-                                </div>
-                                <div className="min-w-0">
-                                    <dt className="font-jetbrains text-sm font-semibold text-violet-200">
-                                        Steal a Garden
-                                    </dt>
-                                    <dd className="mt-1.5 text-sm leading-6 text-zinc-300">
-                                        Combat-system refactoring, hit feedback, and player interactions.
-                                    </dd>
-                                </div>
-                            </dl>
                         </div>
                     </div>
 
